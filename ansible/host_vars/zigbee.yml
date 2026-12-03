@@ -1,0 +1,37 @@
+---
+# Guest definition, read by the lxc_guest role on orisa. It is applied only
+# when the guest is created. Changing it later does not modify a running guest.
+# Zigbee2MQTT only. The SLZB-MR3 coordinator (192.168.0.10:6638) is reached over
+# TCP, so there is no device passthrough. Runbook: docs/zigbee2mqtt-migration.md.
+lxc:
+  vmid: 124
+  ip: 192.168.0.24
+  cores: 1
+  memory: 1024
+  swap: 256
+  disk_gb: 4
+  # db 1, rproxy 1, jellyfin 2, arr 3. Zigbee2MQTT only needs the network and
+  # the MQTT broker on Home Assistant, so it starts with the first group.
+  startup_order: 2
+
+ansible_host: "{{ lxc.ip }}"
+
+# Deploy WITHOUT starting at first (-e compose_stack_autostart=false): only one
+# instance may talk to the coordinator, see the runbook.
+# zigbee2mqtt/secret.yaml is encrypted with git-secret (git secret reveal first).
+compose_stacks:
+  - name: zigbee2mqtt
+    systemd_unit: zigbee2mqtt
+    # Explicit files, not `src`: a revealed secret.yaml must not be copied
+    # world-readable by a directory copy.
+    dirs: [data]
+    files:
+      - src: "{{ playbook_dir }}/../zigbee2mqtt/docker-compose.yml"
+        dest: docker-compose.yml
+      - src: "{{ playbook_dir }}/../zigbee2mqtt/secret.yaml"
+        dest: data/secret.yaml
+        mode: "0600"
+      # Only for a brand-new install: never overwrites a migrated configuration.yaml.
+      - src: "{{ playbook_dir }}/../zigbee2mqtt/configuration.base.yaml"
+        dest: data/configuration.yaml
+        force: false

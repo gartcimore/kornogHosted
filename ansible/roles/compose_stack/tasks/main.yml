@@ -4,7 +4,9 @@
 #   src           local directory copied to the guest, or
 #   repo, version git repository cloned to the guest (pin version to a commit)
 #   dest          target directory, default /opt/<name>
-#   files         extra files: src, dest (relative to the stack directory), mode
+#   dirs          subdirectories of the stack directory to create (for files)
+#   files         extra files: src, dest (relative to the stack directory), mode,
+#                 force (default true; false keeps an existing file)
 #   systemd_unit  unit name that runs `docker compose up` and starts at boot;
 #                 without it the stack is started with `docker compose up -d`
 #   cert_watch    container (required), cert, key, interval: restart the
@@ -17,6 +19,15 @@
   loop: "{{ compose_stacks | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
+
+- name: Stack subdirectories
+  ansible.builtin.file:
+    path: "{{ item.0.dest | default('/opt/' ~ item.0.name) }}/{{ item.1 }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ compose_stacks | default([]) | subelements('dirs', skip_missing=True) }}"
+  loop_control:
+    label: "{{ item.0.name }}/{{ item.1 }}"
 
 - name: Stack repository
   ansible.builtin.git:
@@ -45,6 +56,7 @@
     src: "{{ item.1.src }}"
     dest: "{{ item.0.dest | default('/opt/' ~ item.0.name) }}/{{ item.1.dest }}"
     mode: "{{ item.1.mode | default('0644') }}"
+    force: "{{ item.1.force | default(true) }}"
   loop: "{{ compose_stacks | default([]) | subelements('files', skip_missing=True) }}"
   loop_control:
     label: "{{ item.0.name }}/{{ item.1.dest }}"

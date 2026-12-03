@@ -9,3 +9,5 @@ nut/discord.env
 postgres/db-passwords.env
 # Plaintext mail relay login (roles/postfix_relay); commit postfix/relay.env.secret only.
 postfix/relay.env
+# Plaintext Zigbee2MQTT secrets (MQTT login, network key; guest zigbee); commit zigbee2mqtt/secret.yaml.secret only.
+zigbee2mqtt/secret.yaml

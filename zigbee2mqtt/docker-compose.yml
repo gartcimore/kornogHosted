@@ -1,14 +1,17 @@
+# Runs in the LXC guest `zigbee` (192.168.0.24), deployed to /opt/zigbee2mqtt by
+# the Ansible role compose_stack (ansible/host_vars/zigbee.yml). The coordinator
+# (SLZB-MR3) is reached over TCP, so the guest needs no USB passthrough.
+# Only ONE Zigbee2MQTT instance may talk to the coordinator at a time.
 services:
   zigbee2mqtt:
     image: koenkk/zigbee2mqtt:latest
     container_name: zigbee2mqtt
     restart: unless-stopped
-    env_file:
-      - .env
     environment:
-      - TZ=${TZ}
+      - TZ=${TZ:-Europe/Paris}
     volumes:
-      - ${Z2M_DATA_DIR}:/app/data
+      # configuration.yaml, secret.yaml, database.db, state.json, coordinator_backup.json
+      - ${Z2M_DATA_DIR:-./data}:/app/data
     ports:
       - "8099:8099"
     mem_limit: 256m

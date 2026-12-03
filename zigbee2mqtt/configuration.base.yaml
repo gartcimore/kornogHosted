@@ -1,0 +1,27 @@
+# Base configuration for a NEW Zigbee2MQTT install. Ansible copies it to
+# /opt/zigbee2mqtt/data/configuration.yaml only when that file does not exist
+# (force: false): Zigbee2MQTT itself rewrites configuration.yaml (friendly names,
+# groups), so afterwards the live copy on the guest is the source of truth and is
+# backed up with the guest (nightly vzdump). When migrating, copy the existing
+# configuration.yaml over this one instead (docs/zigbee2mqtt-migration.md).
+homeassistant:
+  enabled: true
+permit_join: false
+mqtt:
+  base_topic: zigbee2mqtt
+  server: mqtt://192.168.0.30:1883
+  user: '!secret mqtt_user'
+  password: '!secret mqtt_password'
+serial:
+  port: tcp://192.168.0.10:6638
+  adapter: ember
+  baudrate: 115200
+frontend:
+  enabled: true
+  port: 8099
+advanced:
+  transmit_power: 20
+  log_level: info
+  network_key: '!secret network_key'
+  pan_id: '!secret pan_id'
+  ext_pan_id: '!secret ext_pan_id'
