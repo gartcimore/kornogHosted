@@ -10,7 +10,7 @@
 #   systemd_unit  unit name that runs `docker compose up` and starts at boot;
 #                 without it the stack is started with `docker compose up -d`
 #   cert_watch    container (required), cert, key, interval: restart the
-#                 container when the certificate files change (timer, 15 min)
+#                 container when the certificate files change (timer, daily)
 - name: Stack directory
   ansible.builtin.file:
     path: "{{ item.dest | default('/opt/' ~ item.name) }}"

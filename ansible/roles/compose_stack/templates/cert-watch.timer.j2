@@ -5,7 +5,7 @@ Description=Check the certificate of {{ item.cert_watch.container }}
 
 [Timer]
 OnBootSec=3min
-OnUnitActiveSec={{ item.cert_watch.interval | default('15min') }}
+OnUnitActiveSec={{ item.cert_watch.interval | default('1d') }}
 
 [Install]
 WantedBy=timers.target

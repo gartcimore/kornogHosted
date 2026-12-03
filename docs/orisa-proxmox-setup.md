@@ -723,7 +723,7 @@ Clean shutdown started by NUT, unclean shutdown, no previous boot in the journal
 ---
 ## 7g. Certificate reload and the acme stack on Ymir
 
-- **rproxy:** Traefik reads `/certs/fullchain.pem` only at start; its file provider watches the dynamic config directory, not the files a `certFile` points to. The `compose_stack` role installs `rproxy-cert-watch.timer` (every 15 min) that restarts the `traefik` container when `fullchain.pem` or `key.pem` changed. Apply: `ansible-playbook site.yml --limit orisa,rproxy --tags stacks -K`. Check: `systemctl list-timers rproxy-cert-watch.timer`, `journalctl -u rproxy-cert-watch`, `echo | openssl s_client -connect 192.168.0.21:443 -servername x.kornoglab.fr 2>/dev/null | openssl x509 -noout -enddate`.
+- **rproxy:** Traefik reads `/certs/fullchain.pem` only at start; its file provider watches the dynamic config directory, not the files a `certFile` points to. The `compose_stack` role installs `rproxy-cert-watch.timer` (daily; a renewed certificate is valid for weeks, so a slow check is enough) that restarts the `traefik` container when `fullchain.pem` or `key.pem` changed. Apply: `ansible-playbook site.yml --limit orisa,rproxy --tags stacks -K`. Check: `systemctl list-timers rproxy-cert-watch.timer`, `journalctl -u rproxy-cert-watch`, `echo | openssl s_client -connect 192.168.0.21:443 -servername x.kornoglab.fr 2>/dev/null | openssl x509 -noout -enddate`.
 - **db:** already handled by `pg-tls-sync.timer` (daily 04:00, reloads PostgreSQL when the files differ). No change.
 - **acme on Ymir:** deployed with `ansible-playbook site.yml --limit nas --tags ymir` (role `ymir_stack`, see `ansible/README.md`, "Stacks on Ymir"). Redeploy with the same command after changing `acme/`.
 
