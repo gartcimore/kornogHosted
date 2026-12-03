@@ -20,3 +20,7 @@ ansible_host: "{{ lxc.ip }}"
 compose_stacks:
   - name: rproxy
     src: "{{ playbook_dir }}/../rproxy"
+    # Traefik does not reload cert files that change on disk (renewed by the
+    # acme container on Ymir). The timer restarts it when they do.
+    cert_watch:
+      container: traefik

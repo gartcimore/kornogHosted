@@ -7,6 +7,8 @@
 #   files         extra files: src, dest (relative to the stack directory), mode
 #   systemd_unit  unit name that runs `docker compose up` and starts at boot;
 #                 without it the stack is started with `docker compose up -d`
+#   cert_watch    container (required), cert, key, interval: restart the
+#                 container when the certificate files change (timer, 15 min)
 - name: Stack directory
   ansible.builtin.file:
     path: "{{ item.dest | default('/opt/' ~ item.name) }}"
@@ -87,3 +89,45 @@
   loop_control:
     label: "{{ item.name }}"
   when: compose_stack_autostart | bool
+
+# Stacks with a `cert_watch` key (see the header): a script plus a timer that
+# restarts the container when the certificate files changed.
+- name: Certificate watch script
+  ansible.builtin.template:
+    src: cert-watch.sh.j2
+    dest: "/usr/local/sbin/{{ item.name }}-cert-watch"
+    owner: root
+    group: root
+    mode: "0750"
+  loop: "{{ compose_stacks | default([]) | selectattr('cert_watch', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Certificate watch units
+  ansible.builtin.template:
+    src: "cert-watch.{{ unit }}.j2"
+    dest: "/etc/systemd/system/{{ item.0.name }}-cert-watch.{{ unit }}"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    unit: "{{ item.1 }}"
+  loop: "{{ compose_stacks | default([]) | selectattr('cert_watch', 'defined') | product(['service', 'timer']) | list }}"
+  loop_control:
+    label: "{{ item.0.name }}-cert-watch.{{ item.1 }}"
+  register: compose_stack_cert_units
+
+# Not a handler: the timer must be known to systemd before it is started.
+- name: Reload systemd after a certificate watch unit change  # noqa: no-handler
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: compose_stack_cert_units is changed
+
+- name: Certificate watch timers enabled
+  ansible.builtin.systemd_service:
+    name: "{{ item.name }}-cert-watch.timer"
+    enabled: true
+    state: started
+  loop: "{{ compose_stacks | default([]) | selectattr('cert_watch', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"

@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+# A path unit does not see changes made by another host on NFS, so this polls.
+[Unit]
+Description=Check the certificate of {{ item.cert_watch.container }}
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec={{ item.cert_watch.interval | default('15min') }}
+
+[Install]
+WantedBy=timers.target
