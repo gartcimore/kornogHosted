@@ -24,6 +24,10 @@ This creates the `volumes/` tree (git-ignored) where each service stores its dat
 | [speedtest-tracker](speedtest-tracker/) | Speedtest Tracker with SQLite |
 | [zigbee2mqtt](zigbee2mqtt/) | Zigbee2MQTT bridge (SLZB-MR3 coordinator over TCP). Runs in the LXC guest `zigbee` (`192.168.0.24`) on orisa, see [docs/zigbee2mqtt-migration.md](docs/zigbee2mqtt-migration.md) |
 
+## Backups
+
+Ymir holds the only copy of the irreplaceable data. The plan (external USB drive with Hyper Backup, kept apart from the rack), the restore test and the total-loss runbook are in [docs/ymir-backup.md](docs/ymir-backup.md). Plan only, not applied yet. Open: the drive, the Hyper Backup task, the host-config tar, a second GPG recipient for git-secret.
+
 ## Secrets management (git-secret)
 
 Secrets (`.env`, `*.secrets.env`) are encrypted with [git-secret](https://git-secret.io/) using GPG keys. The plaintext files are gitignored; only the `.secret` encrypted versions are committed.

@@ -41,6 +41,7 @@ Configuration as code: the host settings, guest definitions, Docker and the `rpr
 2. Watch `df -h` and `sensors` on orisa for a few days (transcoding plus the *arr stack). Retire heimdall's stack for good after about a week: remove its stopped containers, then the data it still holds in `/docker/appdata` (the rollback copy, about 6 GB with Jellyfin).
 3. Zigbee2MQTT has its own small guest `zigbee` (VMID 124, section 7h), replacing the planned `services` guest for it. Other stacks (valkey, ...) are not scheduled. PostgreSQL has its own guest `db` (next item).
 3b. PostgreSQL `db` guest: applied. Left to do: Infisical's client address (see [section 7c](#7c-postgresql-service-db-guest--applied)).
+3c. Backup of Ymir to an external USB drive and of the Proxmox host config: plan written, nothing applied, see [ymir-backup.md](ymir-backup.md) (drive to buy, Hyper Backup task, host-config tar, YubiKey recovery).
 4. Authelia and access hardening (guest firewall, container names for integrations, login in front of the admin UIs): [auth-and-hardening-plan.md](auth-and-hardening-plan.md). Noted, not started.
 5. At the next reboot of orisa: check the boot alert in Discord and `journalctl -b -t nas-wait -t pve-wait-mounts -t boot-alert`. Set the BIOS "power on after AC loss".
 6. Pending: two-factor (step 2b), BIOS settings (SVM, IOMMU, power on after AC loss), restrict Ymir's `data` NFS export to orisa after heimdall is retired, drift check for guest definitions in Ansible.
@@ -276,7 +277,8 @@ Disk layout on a single 512 GB drive: `local` (ISOs, templates, backups) and `lo
 - [x] Backing up an **unprivileged** LXC to the NFS share failed with `tar: ...vzdump-lxc-121-....tmp: Cannot open: Permission denied`. vzdump runs `tar` as UID 100000 inside the user namespace and the temp folder it creates on the share belongs to root (the NFS rule has no root squash). Fix: `echo 'tmpdir: /var/tmp' >> /etc/vzdump.conf`, so the temp files stay on the local disk. Bind mounts (`/certs`) are excluded from backups, as expected.
 - [x] Restore tested (2026-11-16): `rproxy` archive (1.4 GiB read) restored as CT 199 from the node's `ymir-backup` > Backups tab, config matches the original. Nightly job runs at 02:00 on `ymir-backup`, all guests, retention keep-daily 7 / weekly 4 / monthly 3.
 - Restore procedure: restore to a spare VMID (e.g. `199`) with "Start after restore" unticked, because the copy has the same static IP as the original. Remove it afterwards.
-- [ ] Back up host config too: `/etc/pve` is in the cluster database (not in vzdump). Copy it with a cron job or `tar` to Ymir, plus `/etc/network/interfaces`, `/etc/fstab`, `/etc/ssh/sshd_config.d/`.
+- [ ] Back up host config too: `/etc/pve` is in the cluster database (not in vzdump). Copy it with a cron job or `tar` to Ymir, plus `/etc/network/interfaces`, `/etc/fstab`, `/etc/ssh/sshd_config.d/`. **Still open.** A design (nightly tar to `data/host-config` on Ymir, then picked up by the USB backup) is in [ymir-backup.md](ymir-backup.md) section 1.3. Not applied.
+- [ ] Ymir itself is backed up to an external USB drive kept away from the rack: plan and restore runbook in [ymir-backup.md](ymir-backup.md). Not applied, no restore tested.
 
 ---
 
@@ -989,7 +991,8 @@ Rollback: change the A records back to `192.168.0.20` and restart the stack on h
 - [ ] DHCP reservation, DNS record `orisa.kornoglab.fr`, valid certificate
 - [ ] NFS backup storage, nightly job, one restore tested
 - [ ] Notifications working (send a test)
-- [ ] Host config backed up
+- [ ] Host config backed up (open, design in [ymir-backup.md](ymir-backup.md) section 1.3)
+- [ ] Ymir backed up to the external USB drive, one restore tested ([ymir-backup.md](ymir-backup.md), plan only)
 - [ ] `nut_client` applied: `nut-monitor` running, UPS login accepted, test alert received in Discord, BIOS power-on after AC loss set
 - [ ] `db` guest applied (section 7c): record `db.kornoglab.fr`, TLS login from an allowed host, first dump on Ymir, restore tested, failure alert tested
 - [ ] `rproxy`, `jellyfin`, `arr` guests with fixed IPs; iGPU, tun and NFS working; Traefik file routes in place; Jellyfin hardware transcoding confirmed in the playback log
