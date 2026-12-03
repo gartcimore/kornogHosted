@@ -10,5 +10,6 @@ services:
       - ${ACME_DATA_DIR}:/acme.sh
       - ${CERTS_DIR}:/certs
       - ./entrypoint.sh:/entrypoint.sh:ro
+      - ./deploy-dsm.sh:/deploy-dsm.sh:ro
     entrypoint: ["sh", "/entrypoint.sh"]
     mem_limit: 64m
