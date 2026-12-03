@@ -39,7 +39,7 @@ Configuration as code: the host settings, guest definitions, Docker and the `rpr
 
 1. Check the app integrations that use hostnames after the DNS move (Prowlarr apps, Bazarr, Seerr, download clients). Deferred Homarr integration edits and tile removal: see step 7 of the runbook in `arr-guest-plan.md`.
 2. Watch `df -h` and `sensors` on orisa for a few days (transcoding plus the *arr stack). Retire heimdall's stack for good after about a week: remove its stopped containers, then the data it still holds in `/docker/appdata` (the rollback copy, about 6 GB with Jellyfin).
-3. Build the `services` guest (valkey, zigbee2mqtt, ...) from the other `kornogHosted` stacks. PostgreSQL no longer goes there: it has its own guest `db` (next item).
+3. Zigbee2MQTT has its own small guest `zigbee` (VMID 124, section 7h), replacing the planned `services` guest for it. Other stacks (valkey, ...) are not scheduled. PostgreSQL has its own guest `db` (next item).
 3b. PostgreSQL `db` guest: applied. Left to do: Infisical's client address (see [section 7c](#7c-postgresql-service-db-guest--applied)).
 4. Authelia and access hardening (guest firewall, container names for integrations, login in front of the admin UIs): [auth-and-hardening-plan.md](auth-and-hardening-plan.md). Noted, not started.
 5. At the next reboot of orisa: check the boot alert in Discord and `journalctl -b -t nas-wait -t pve-wait-mounts -t boot-alert`. Set the BIOS "power on after AC loss".
@@ -727,6 +727,19 @@ Clean shutdown started by NUT, unclean shutdown, no previous boot in the journal
 - **db:** already handled by `pg-tls-sync.timer` (daily 04:00, reloads PostgreSQL when the files differ). No change.
 - **acme on Ymir:** deployed with `ansible-playbook site.yml --limit nas --tags ymir` (role `ymir_stack`, see `ansible/README.md`, "Stacks on Ymir"). Redeploy with the same command after changing `acme/`.
 
+## 7h. Zigbee2MQTT (`zigbee` guest) — defined, not created
+
+Zigbee2MQTT moves off Ymir (Synology) into its own LXC guest: VMID 124, `192.168.0.24`, Debian 13, 1 core, 1 GB RAM, 256 MB swap, 4 GB disk, start order 2. It uses a **network** coordinator (SLZB-MR3, `192.168.0.10:6638`, `serial.port: tcp://...`), so there is no USB passthrough and no `lxc.idmap`. Nothing is mounted from Ymir.
+
+- **Code:** guest and stack in [`ansible/host_vars/zigbee.yml`](../ansible/host_vars/zigbee.yml), compose file in [`zigbee2mqtt/`](../zigbee2mqtt/), role `compose_stack` (stack in `/opt/zigbee2mqtt`, systemd unit `zigbee2mqtt`, data in `/opt/zigbee2mqtt/data`).
+- **Secrets:** the MQTT login and the Zigbee network identity (`network_key`, `pan_id`, `ext_pan_id`) are in `zigbee2mqtt/secret.yaml` (git-secret, only `secret.yaml.secret` is committed). Zigbee2MQTT reads them through `!secret` in `configuration.yaml`. The key must be the one of the existing network, or every device has to be re-paired.
+- **configuration.yaml** is not managed after the first install: Zigbee2MQTT rewrites it (friendly names, groups). A base file is installed only when none exists. The live file is saved by the nightly vzdump (`--all` includes the new guest).
+- **MQTT:** broker is Mosquitto on Home Assistant (`192.168.0.30:1883`). It needs a user for Zigbee2MQTT with read/write on `zigbee2mqtt/#` and `homeassistant/#`; Mosquitto must listen on the LAN. Home Assistant's MQTT integration needs no change while the broker, the `base_topic` and the discovery prefix stay the same.
+- **Route:** `rproxy/traefik/pending/routes-z2m.yml` is not loaded until the cutover moves it to `dynamic/`. After the cutover, `nginx-proxy` serves nothing else and is unused (its files stay in the repo).
+- **Only one instance** may talk to the coordinator at a time. The role is applied with `-e compose_stack_autostart=false` first.
+
+Steps, rollback and checks: [zigbee2mqtt-migration.md](zigbee2mqtt-migration.md).
+
 ## 8. Guests for the `parr` stack
 
 ### Layout: one guest per service or grouped?
@@ -746,7 +759,8 @@ Why B: the *arr apps, qBittorrent and Seerr talk to each other by container name
 | `rproxy` | Debian LXC, 1 core, 512 MB | Traefik only, with the wildcard cert | Single entry point, stable IP, rarely changes. Other guests can be rebuilt without touching TLS. |
 | `jellyfin` | Debian LXC | Jellyfin only, iGPU passthrough | The only service needing `/dev/dri`. Heavy CPU/RAM use during transcodes, so it gets its own limits. Users see it most, so keeping it independent of the *arr churn helps. |
 | `arr` | Debian LXC | Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, qBittorrent + gluetun, Seerr, Homarr, Calibre-web | Tightly coupled apps, one compose file, one `/data` mount (hardlinks need a single filesystem). gluetun needs `/dev/net/tun`. |
-| `services` | Debian LXC or VM | Stack from `kornogHosted` (valkey, zigbee2mqtt, speedtest, it-tools, infisical, ...; postgres moved to its own guest `db`, section 7c) | Different lifecycle from media. |
+| `zigbee` | Debian LXC, 1 core, 1 GB | Zigbee2MQTT only (section 7h). Replaces zigbee2mqtt on Ymir | Network coordinator, no passthrough; a restart of Zigbee2MQTT must not depend on the media or `arr` guests. |
+| `services` (not planned any more) | Debian LXC or VM | Was: valkey, speedtest, it-tools, infisical, ...; postgres moved to `db` (7c), zigbee2mqtt to `zigbee` (7h) | Build it only if one of the remaining stacks needs a home. |
 | `core-keeper` (later) | VM or LXC | Game server | Cannot starve the media stack. |
 
 If you later want finer isolation, split out qBittorrent + gluetun first (VPN failures stay contained), then Seerr. Option C for everything is possible but not worth it unless you want per-app restore points badly.
