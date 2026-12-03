@@ -28,7 +28,8 @@ Sizes are `du` of the `data` share and of the `proxmox-backup` share on Ymir, as
 | `data/postgres_backup` | Nightly `pg_dump` of the `db` guest (`globals.sql` and one `.dump` per database) | 168 KB | `postgres-backup.timer` in the `db` guest, 03:30 Paris. The folder is uid 100000, mode 0700, so Hyper Backup must run as the DSM system account (it does) |
 | `proxmox-backup` (separate share) | vzdump archives of all orisa guests (rproxy, jellyfin, arr, db, zigbee). Holds the guest-local state that is in no repo: Jellyfin library and users, *arr and Homarr settings | about 85 GB live (retention 7 daily, 4 weekly, 3 monthly) | Proxmox job `nightly-ymir`, 02:00 |
 | `data/host-config` (new, section 1.3) | Proxmox host config of orisa, tiny | under 10 MB | to be created |
-| `data/ha-backup` (new, section 1.4) | Home Assistant backups, if the owner moves them to Ymir | unknown | to be created |
+| Home Assistant backups on Ymir (section 1.4) | Home Assistant already writes its automatic backups to the "Synology DSM: Ymir" location, keeping 5. The folder is set in the HA Synology DSM integration | unknown, see the owner step in 1.4 | Home Assistant automatic backup |
+| `homes` (DSM user home folders, `/volume1/homes`) | Owner decision 2026-12-03: the home folders are backed up. Personal files of the DSM users | unknown, measure with `du -sh /volume1/homes` before the first run | DSM users. Include the whole share. Exclude the `@eaDir` and `#recycle` folders (DSM thumbnails and trash) |
 | `/volume1/docker` (compose projects deployed by the `ymir_stack` role) | Compose files, `.env` and the rendered secret files of the Ymir stacks. Reproducible from the repo, but includes `acme.secrets.env` in plain form | small | Ansible `--tags ymir` |
 | DSM configuration | Users, shared folders, NFS rules, UPS client, certificate import, Container Manager projects | about 1 MB | Hyper Backup option "Enable configuration backup" (section 2). Also export it by hand once (Control Panel > Update & Restore > Configuration Backup) after every DSM change |
 
@@ -36,7 +37,7 @@ Target payload: about 110 GB. Any drive of 500 GB or more works. The USB drive k
 
 Shortcut: files of running containers are copied live, with no database dump. Fine for acme, speedtest and core-keeper. Upgrade (stop the container, or use the application's own export) if a real database ever lives in `containers`.
 
-[OWNER] Other shares may exist on Ymir (DSM > Control Panel > Shared Folder). List them and add any that hold irreplaceable data (for example `homes`, or photos or documents) to the table before the first run.
+[OWNER] Other shares may exist on Ymir (DSM > Control Panel > Shared Folder). List them and add any that hold irreplaceable data (for example photos or documents) to the table before the first run. `homes` is already in the table.
 
 ### 1.2 Out, on purpose
 
@@ -68,7 +69,7 @@ Restore: install Proxmox (same version family), extract the tar to a scratch fol
 
 | Item | Where it is | Risk | Fix |
 |---|---|---|---|
-| Home Assistant config, automations, Zigbee/Mosquitto settings, "Automatic backup" files | HA device `192.168.0.30`. Backup destination unknown | If the backups sit only on the HA device, losing it loses everything. Zigbee pairing data is separate: z2m's data is in the `zigbee` guest (vzdump) | [OWNER] check Settings > System > Backups for the location. Add a network storage of type backup (NFS or SMB on Ymir, folder `ha-backup`) so each automatic backup lands on Ymir. Requires an NFS or SMB export for that folder in DSM |
+| Home Assistant config, automations, Zigbee/Mosquitto settings, "Automatic backup" files | HA device `192.168.0.30`. Automatic backups (checked on the HA Settings > System > Backups page, 2026-12-03) go to: this system (keep 1), `drogo_backup` (additional storage), Home Assistant Cloud (latest backup only, 5 GB max) and Synology DSM: Ymir (keep 5). The DSM: drogo location is off. Encryption is turned off on every location | Ymir already receives the HA backups, so the USB backup will carry them once the right folder is included. Two points remain. The Ymir folder is set in the HA Synology DSM integration, and I do not know which share it is. And backups without encryption hold tokens and passwords in clear: acceptable on the encrypted USB drive, a risk on a NAS share and on the cloud copy. Zigbee pairing data is separate: z2m's data is in the `zigbee` guest (vzdump) | [OWNER] note the share and folder used by the DSM: Ymir location (HA Settings > Devices & services > Synology DSM, or Manage storage) and make sure it is inside the Hyper Backup source list. Optional: turn on backup encryption in HA and keep its key in the password manager (a lost key means unreadable backups) |
 | GPG key for git-secret, on a YubiKey | pachimari plus the key | If the YubiKey is lost, every `.secret` file in the repo (arr, nut, postgres, zigbee, acme) is unreadable. The repo and GitHub only hold ciphertext | See "YubiKey recovery" below |
 | Proxmox host config | orisa only | Section 1.3 | Section 1.3 |
 | UniFi gateway, switch and DNS config, fixed IPs, LACP | UniFi console | The repo only has tables. Rebuilding by hand is long | [OWNER] download the UniFi backup file (Settings > System > Backups) after each change and keep it on Ymir in `data/host-config/unifi/` |
@@ -78,7 +79,7 @@ Restore: install Proxmox (same version family), extract the tar to a scratch fol
 
 **YubiKey recovery.** Whether the private key was generated on the card or imported is not recorded. If it was generated on the card it cannot be exported. Two documented ways out, do the first:
 
-1. **Second recipient (recommended).** Create a second GPG key pair on a different device (a second YubiKey kept in a drawer, or a software key whose private part is stored encrypted off-site). Add it with `git secret tell <email>` and run `git secret hide`, then commit. Every `.secret` file is now readable with either key. This is the same procedure as "Add a new team member" in the README.
+1. **Second recipient (recommended).** The owner has spare YubiKeys configured and kept apart (2026-12-03). Check that each spare is a recipient of the repo: `git secret whoknows` lists the recipients and must show one entry per key. If a spare is not listed, add it with `git secret tell` and run `git secret hide`. Otherwise create a second GPG key pair on a different device (a second YubiKey kept in a drawer, or a software key whose private part is stored encrypted off-site). Add it with `git secret tell <email>` and run `git secret hide`, then commit. Every `.secret` file is now readable with either key. This is the same procedure as "Add a new team member" in the README.
 2. **Revocation and rebuild.** Store a revocation certificate for the current key off-site (not in the repo). If the key is lost with no second recipient, revoke it, generate a new key and recreate each secret from its source: OVH token, Discord webhook, VPN credentials (`arr/.env`), PostgreSQL passwords (`postgres/make-secrets.sh`), Z2M MQTT login and network key (the network key is also in `coordinator_backup.json` inside the guest backup). It works, but costs an afternoon, and the Zigbee network key is only recoverable if the guest backup survives.
 
 ### 1.5 What the repo restores
