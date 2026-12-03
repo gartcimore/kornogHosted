@@ -721,6 +721,12 @@ Rollback: `sudo systemctl disable boot-alert.service && sudo rm /etc/systemd/sys
 ### Tested (local, fake `journalctl` and `curl`, no webhook contacted)
 Clean shutdown started by NUT, unclean shutdown, no previous boot in the journal, `curl` failing twice then succeeding (3 attempts), `curl` always failing (stops after the wait, exit 0), missing webhook file (no `curl` call, exit 0), `journalctl` missing (message still sent). The `journalctl` commands and the matching patterns were also run read-only on orisa against the 2026-11-24 shutdown (`Journal stopped`, `Reached target poweroff.target`, `power-fail shutdown` all match).
 ---
+## 7g. Certificate reload and the acme stack on Ymir
+
+- **rproxy:** Traefik reads `/certs/fullchain.pem` only at start; its file provider watches the dynamic config directory, not the files a `certFile` points to. The `compose_stack` role installs `rproxy-cert-watch.timer` (every 15 min) that restarts the `traefik` container when `fullchain.pem` or `key.pem` changed. Apply: `ansible-playbook site.yml --limit orisa,rproxy --tags stacks -K`. Check: `systemctl list-timers rproxy-cert-watch.timer`, `journalctl -u rproxy-cert-watch`, `echo | openssl s_client -connect 192.168.0.21:443 -servername x.kornoglab.fr 2>/dev/null | openssl x509 -noout -enddate`.
+- **db:** already handled by `pg-tls-sync.timer` (daily 04:00, reloads PostgreSQL when the files differ). No change.
+- **acme on Ymir:** deployed with `ansible-playbook site.yml --limit nas --tags ymir` (role `ymir_stack`, see `ansible/README.md`, "Stacks on Ymir"). Redeploy with the same command after changing `acme/`.
+
 ## 8. Guests for the `parr` stack
 
 ### Layout: one guest per service or grouped?

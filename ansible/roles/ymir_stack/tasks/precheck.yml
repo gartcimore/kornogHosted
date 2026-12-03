@@ -1,0 +1,33 @@
+---
+- name: Stack names are plain directory names
+  ansible.builtin.assert:
+    that: item.name is match('^[a-z0-9][a-z0-9_.-]*$')
+    fail_msg: "Stack name '{{ item.name }}' must be lower case letters, digits, '.', '_' or '-'."
+    quiet: true
+  loop: "{{ ymir_stack_stacks }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Secret files exist on the controller
+  ansible.builtin.stat:
+    path: "{{ item.1.src }}"
+  loop: "{{ ymir_stack_stacks | subelements('secret_files', skip_missing=True) }}"
+  loop_control:
+    label: "{{ item.0.name }}/{{ item.1.dest }}"
+  register: ymir_stack_secret_stat
+
+- name: Stop when a secret file is missing
+  ansible.builtin.fail:
+    msg: >-
+      {{ item.item.1.src }} is missing. It is kept encrypted by git-secret:
+      run `git secret reveal` in the repository root (see ansible/README.md).
+  loop: "{{ ymir_stack_secret_stat.results }}"
+  loop_control:
+    label: "{{ item.item.0.name }}/{{ item.item.1.dest }}"
+  when: not item.stat.exists
+
+- name: Ymir accepts SSH
+  ansible.builtin.command:
+    argv: "{{ ['ssh'] + ymir_stack_ssh_args.split() + [ymir_stack_ssh_user ~ '@' ~ ymir_stack_ssh_host, 'true'] }}"
+  check_mode: false
+  changed_when: false

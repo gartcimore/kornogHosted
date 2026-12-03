@@ -50,3 +50,12 @@
         apply:
           tags: [postgres]
       tags: [postgres]
+
+# Opt-in: never runs unless asked (`--tags ymir`), because it restarts the
+# containers on Ymir when a file changed. Needs `git secret reveal` first.
+- name: Stacks on Ymir (Synology DSM)
+  hosts: nas
+  gather_facts: false
+  roles:
+    - role: ymir_stack
+      tags: [ymir, never]

@@ -1,0 +1,21 @@
+---
+# Stacks deployed to Ymir by the ymir_stack role: `ansible-playbook site.yml --tags ymir`.
+# Not part of a normal run (tag `never`). Secret files come from git-secret:
+# run `git secret reveal` first.
+ymir_stack_ssh_host: 192.168.0.54
+ymir_stack_ssh_user: gart       # needs sudo without a password for docker, or docker group + ymir_stack_sudo: ""
+ymir_stack_root: /volume1/docker
+
+ymir_stack_stacks:
+  - name: acme
+    src: "{{ playbook_dir }}/../acme"
+    files: [docker-compose.yml, entrypoint.sh, deploy-dsm.sh]
+    # Certificates and acme.sh state stay on the `data` share, where orisa mounts
+    # them for rproxy and db (/mnt/dataYmir/containers/volumes/acme/certs).
+    env:
+      ACME_DATA_DIR: /volume1/data/containers/volumes/acme/acme-data
+      CERTS_DIR: /volume1/data/containers/volumes/acme/certs
+    # OVH and DSM credentials; encrypted copy acme/acme.secrets.env.secret.
+    secret_files:
+      - src: "{{ playbook_dir }}/../acme/acme.secrets.env"
+        dest: acme.secrets.env
