@@ -16,6 +16,21 @@
     - role: lxc_guest
       tags: [lxc]
 
+- name: Guest admin user, sudo and SSH hardening
+  hosts: guests
+  gather_facts: false
+  tasks:
+    - name: Wait for the guest to accept SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+      tags: [always]
+    - name: Admin user and sshd drop-in
+      ansible.builtin.include_role:
+        name: guest_admin
+        apply:
+          tags: [access]
+      tags: [access]
+
 - name: Guest software
   hosts: guests:!native_guests
   tasks:
