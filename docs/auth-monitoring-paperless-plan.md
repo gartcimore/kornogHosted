@@ -1,0 +1,226 @@
+# Plan: Authelia (Traefik only), monitoring stack, Paperless
+
+Status: **planned 2026-11-25, nothing built or applied.** This plan narrows [auth-and-hardening-plan.md](auth-and-hardening-plan.md) and picks three services from [potential-services.md](potential-services.md). Every command and setting below is a proposal to check, not something tested here.
+
+## Decisions taken
+
+| Decision | Choice | Source |
+|---|---|---|
+| Identity provider | Authelia, Pocket ID not used | conversation 2026-11-25 |
+| What Authelia protects | Only Traefik's own surfaces. The *arr apps, Jellyfin, Seerr, Homarr, Grafana and Paperless keep their own logins and are not put behind forward-auth | conversation 2026-11-25 |
+| Services to build | Authelia, Grafana + Prometheus + Loki, Paperless-ngx + Gotenberg | conversation 2026-11-25 |
+
+Confirmed 2026-11-25: protection starts with the Traefik dashboard and the Prometheus UI (which has no login of its own). More services are expected to be added later, see "Adding services later". Putting the *arr apps behind Authelia would need the container-name changes listed in the hardening plan first.
+
+## Overview
+
+| Guest | VMID / IP | Runs | Start order | RAM ceiling | Disk |
+|---|---|---|---|---|---|
+| `auth` | 125 / `.25` | Authelia (Docker) | 2 | 512 MB | 4 GB |
+| `monitoring` | 127 / `.27` | Prometheus, Loki, Grafana (Docker) | 4 | 3 GB | 40 GB |
+| `paperless` | 128 / `.28` | Paperless-ngx, Gotenberg, Tika, Redis (Docker) | 2 | 3 GB | 16 GB local, documents on Ymir |
+
+Changes to existing guests: `db` (two new roles), `rproxy` (routes, one middleware, dashboard and metrics enabled), orisa host and the Docker guests (log and metrics agents).
+
+`.27` and `.28` were proposed for Valkey and Infisical in the shelved [valkey-infisical-plan.md](valkey-infisical-plan.md). That plan is shelved, so the addresses are reused. Update [ip-inventory.md](ip-inventory.md) in the same commit that creates each guest.
+
+RAM: the ceilings add up to 6.5 GB against about 8 GB available on orisa (2026-11-25 measurement). They are limits, not reservations, and real use will be lower. Re-measure with `free -m` on orisa after each guest.
+
+Start order: `db` and `rproxy` are 1, `jellyfin` 2, `arr` 3. `auth` and `paperless` need the database, so they start at 2 or later. `monitoring` starts last.
+
+## Part 1: Authelia in front of Traefik
+
+### Scope
+- Protected through forward-auth: `traefik.kornoglab.fr` (dashboard, currently removed) and `prometheus.kornoglab.fr`.
+- Not routed or protected: Loki (stays internal, no route), Gotenberg and Tika (internal to the Paperless guest).
+- Grafana and Paperless use their own logins. Optional later: OIDC through Authelia for both, not part of this plan.
+
+Adding services later (decided 2026-11-25: the scope will probably grow). Protecting one more service takes two small edits and no change to Authelia's structure:
+1. In the service's route file in `rproxy/traefik/dynamic/`, add `middlewares: [authelia@file]` to its router.
+2. In Authelia's `access_control`, add a rule for its hostname (policy `one_factor` or `two_factor`).
+
+Use it for web UIs that have no login of their own, or whose login you do not trust. Leave out services whose phone, TV or desktop apps cannot follow a login redirect (Jellyfin, Seerr's apps, Calibre-web OPDS clients). For apps with their own login, the better integration is OIDC, not forward-auth. That is the point where Authelia becomes a dependency of that app.
+
+### Guest
+- LXC `auth`, VMID 125, `192.168.0.25`, 1 core, 512 MB, 256 MB swap, 4 GB disk, start order 2. Definition in `ansible/host_vars/auth.yml`, host added to `guests` in `ansible/inventory/hosts.yml`. Docker plus `compose_stack`, like `rproxy`.
+- Image tag pinned (not `:latest`). Compose stack in a new `auth/` folder, deployed to `/opt/auth`.
+
+### Authelia configuration (to check against the current Authelia docs)
+- Portal `https://auth.kornoglab.fr`, session cookie domain `kornoglab.fr`. WebAuthn needs that HTTPS name, which exists.
+- Users: file backend (`users_database.yml`), one admin account, password hashed with Authelia's own CLI. No LDAP.
+- Storage: PostgreSQL on `db` (role `authelia` and its client address `192.168.0.25` are already in `host_vars/db.yml`). Sessions in memory, which is fine for a single instance. A restart logs everyone out.
+- Notifier: SMTP, through a small Postfix in the `auth` stack (decided 2026-11-25, the filesystem notifier is not enough). The relay on orisa (`postfix_relay`, applied 2026-11-21, direct delivery to the OVH redirection address) is a Postfix bound to loopback on the Proxmox host for Proxmox notifications. Guests cannot reach it, and opening it to the LAN would change the host's mail settings. Instead, copy its design in a compose service next to Authelia: a Postfix container with direct delivery (no relay host, IPv4 only, short queue lifetime), listening only on the compose network, and Authelia pointed at it without authentication or STARTTLS (`disable_starttls`, no credentials, inside one host). Same sender convention as the host relay (a dedicated envelope sender) so bounces do not loop.
+  - To verify before relying on it: outbound port 25 from the guest to the internet (it works from orisa, so very likely the same), that mail from `kornoglab.fr` reaches the redirection address and is not rejected as spoofed (the host relay already proved this path, check SPF with the same sender), and what the redirection address forwards to.
+  - This stack can later serve Grafana alert emails and Paperless mail by moving the Postfix into its own small guest (`mail`). Not now.
+- Second factor: WebAuthn with the YubiKey as primary, TOTP as backup.
+- Access control: default policy `deny`, rules `two_factor` for `traefik.kornoglab.fr` and `prometheus.kornoglab.fr`.
+- Secrets (JWT secret, session secret, storage encryption key, database password, user hash) in `auth/.env` or secret files, encrypted with git-secret like `arr/.env`. The storage encryption key cannot be replaced afterwards without losing stored data, so keep an offline copy.
+
+### Traefik changes (`rproxy`)
+1. New file `rproxy/traefik/dynamic/auth.yml`: middleware `authelia` of type `forwardAuth`, address `http://192.168.0.25:9091/api/authz/forward-auth`, `trustForwardHeader: true`, and response headers `Remote-User`, `Remote-Groups`, `Remote-Email`, `Remote-Name`.
+2. New route file `routes-auth.yml`: `auth.kornoglab.fr` to `http://192.168.0.25:9091` (no middleware), `traefik.kornoglab.fr` to `api@internal` with middleware `authelia@file`, `prometheus.kornoglab.fr` to `http://192.168.0.27:9090` with the same middleware.
+3. `rproxy/docker-compose.yml`: add `--api.dashboard=true` and `--metrics.prometheus=true` on a separate `metrics` entrypoint (`:8082`), published to the LAN so Prometheus can scrape it. Do not enable `--api.insecure`.
+4. Authelia must trust only `192.168.0.21` as proxy for the `X-Forwarded-*` headers, not the whole subnet.
+
+### DNS (UniFi, by hand)
+`auth`, `traefik`, `prometheus`, `grafana`, `paperless` `.kornoglab.fr` to `192.168.0.21`. The wildcard certificate already covers them.
+
+### Failure behavior and recovery
+- Fails closed: if `auth` is down, the dashboard and the Prometheus UI are unreachable. Nothing else depends on it, so the services you use every day keep working. That is a direct benefit of the narrow scope.
+- Fallback access: Prometheus and Grafana are still reachable at their guest addresses on the LAN, and the Traefik dashboard can be re-enabled on a local port by editing the compose file.
+
+### Checks
+1. `https://auth.kornoglab.fr` shows the portal with a valid certificate. Register the YubiKey and a TOTP.
+2. `https://traefik.kornoglab.fr` redirects to the portal when logged out, shows the dashboard after two-factor.
+3. Stop the `auth` container: both protected URLs fail, the *arr UIs, Jellyfin and Homarr still load.
+4. In `db`: `journalctl -u postgresql` shows a TLS connection from `.25`, and `psql` from another address is rejected.
+5. Restart the guest: Authelia comes back after `db` (start order).
+
+## Part 2: Monitoring (Grafana, Prometheus, Loki)
+
+### Where it runs
+Prometheus, Loki and Grafana go in the same guest, one Compose stack: they are deployed, upgraded and backed up together, and splitting them would add three guests and network hops for no gain at this scale.
+
+The real question is whether that guest belongs on orisa, because monitoring on orisa cannot report that orisa is down.
+
+| | On orisa (proposed) | On Ymir (Container Manager) |
+|---|---|---|
+| Fits the repo | Yes: Ansible, LXC definition, vzdump backup, same pattern as other guests | No: DSM is not managed by Ansible, backups would be separate |
+| Resources | Uses about 1.5 GB of the 8 GB free | Ymir has 14 GB free RAM and a low load. The J4125 is slow, but ten or so targets are a light load. Disks are spinning, acceptable at this write volume |
+| Orisa goes down | Monitoring goes down with it | Still running and can report it |
+| Ymir goes down | Monitoring keeps running, but loses the NAS metrics | Monitoring is down, same as everything that depends on Ymir |
+
+Decision: orisa, like the other guests, for consistency and backups. Cover the gap with one independent check that does not depend on orisa: for example a dead-man ping (a free external service, or a container on Ymir) that alerts to Discord when orisa's monitoring stops reporting. `disk_alert` and `boot_alert` already run on the host. This extra check is a later, small item.
+
+### Guest
+- LXC `monitoring`, VMID 127, `192.168.0.27`, 2 cores, 3 GB RAM, 512 MB swap, 40 GB disk on local NVMe, start order 4. Docker plus `compose_stack`, stack in a new `monitoring/` folder.
+- Prometheus and Loki data stay on local disk. Never on NFS: Prometheus's database does not behave well there.
+- Retention to start with: Prometheus 15 days, Loki 14 days. Check actual disk use after a week, then adjust. vzdump backs up the guest, so the disk size also affects backup time. Dashboards and datasources are provisioned from files in the repo, so Grafana's own database can be lost without losing the setup.
+
+### What to collect
+
+| Source | Method | Notes |
+|---|---|---|
+| orisa host | Grafana Alloy (apt) or `prometheus-node-exporter`, plus `prometheus-pve-exporter` in the monitoring guest | Proxmox needs an API user and token with the `PVEAuditor` role, created by hand. Keep it read-only |
+| Docker guests (`rproxy`, `jellyfin`, `arr`, `auth`, `paperless`) | One Alloy container per guest: node metrics and container logs, pushed to Loki and Prometheus (remote write) or scraped | See the decision below on Docker access |
+| `db` (native) | Alloy or node-exporter from apt, journal logs. `postgres_exporter` later | |
+| Traefik | `--metrics.prometheus` on `:8082` | Request rates and error codes per route |
+| ymir | node-exporter container in Container Manager, or SNMP | Disk, volume and temperature. Check which is easier on DSM |
+| UPS (`.138`) | NUT exporter against the UniFi UPS | Later, after `nut_client` is applied |
+
+Start small: host and guest metrics, Traefik metrics and logs from all guests. Add the rest after the first week.
+
+### Decision: how log agents read Docker logs
+What it is about: Docker writes every container's output to files on the guest. A small agent (Alloy) must read them and send them to Loki. The agent can learn which container a line came from in one of two ways.
+- Option A: give the agent access to Docker's control socket, so it can ask Docker for container names. Correction to an earlier version of this plan: mounting the socket with `:ro` does **not** make it read-only. The flag only stops the file from being deleted. Anything that can talk to the socket can still start, stop or create containers, which is root-level control of the guest. Traefik was deliberately kept off the socket for that reason.
+- Option B: the agent only reads the log files, no socket. A line then carries a container ID such as `3f2a9c...` instead of `radarr`. Fix: set the Docker logging option `tag` to the container name once in each guest's `/etc/docker/daemon.json` (managed by the `docker_host` role) so the name is written into the log files. To verify that it reaches Alloy as a usable label before building everything on it.
+- Option C: the agent talks to Docker through a filter that only allows read calls (a socket proxy). Names without full control, one more container to run.
+- Recommendation: **B.** You do not need to decide anything beyond saying yes. If the names turn out hard to use, C is the next step.
+
+### Alerts
+- Grafana alerting to the existing Discord webhook. First rules: guest or host down, disk above 85 %, memory above 90 %, Traefik 5xx rate, certificate expiry (the hardening plan notes nobody watches the wildcard certificate today), backup job failed.
+- `disk_alert` and `boot_alert` Ansible roles already exist on the host. Do not duplicate them. Keep them as the independent alert path: monitoring cannot report its own outage.
+
+### Access
+- `grafana.kornoglab.fr` to `192.168.0.27:3000`, Grafana's own login (admin account, password in git-secret). Anonymous access off.
+- `prometheus.kornoglab.fr` behind Authelia (Part 1). Loki has no route and listens only on the guest's LAN address.
+- Loki and Prometheus themselves have no authentication. Until the guest firewall exists (hardening plan), anything on the LAN can push or query. Accept for now, note it.
+
+### Checks
+1. Grafana shows the Prometheus and Loki datasources as healthy.
+2. A dashboard displays orisa, each guest and Traefik.
+3. Logs from every Docker guest appear in Loki, searchable per container.
+4. Stop a guest: the alert reaches Discord.
+5. After 7 days, record the disk use of `monitoring` and the RAM of the host here.
+
+## Part 3: Paperless-ngx with Gotenberg
+
+### Prerequisite: back up Ymir
+Ymir holds media, the vzdump backups of every guest, the database dumps, and soon the documents. It has no backup today.
+
+What Ymir is (DSM Storage Manager, seen 2026-11-25):
+- 2 x 10.9 TB HDD in one storage pool, Synology Hybrid RAID (SHR) with 1-drive fault tolerance. With two drives this is a mirror: one disk can fail without data loss. Two of the four bays are used.
+- One Btrfs volume of 10.5 TB, 5 TB used, 5.4 TB free.
+- Data scrubbing has never been run. A scrub reads all data and checks it against Btrfs checksums, so it finds silent corruption early. Schedule it (DSM > Storage Manager > Storage Pool > Data Scrubbing, monthly is common).
+- A mirror protects against one disk failing. It does not protect against deleting a file, ransomware, a bad write, the NAS dying, or fire and theft. That is what the backup is for.
+
+Decision (2026-11-25): back up Ymir to `drogo` now, and move `drogo` to another location in the long term.
+- Tool: Hyper Backup (DSM) from Ymir to drogo, scheduled, versioned. For the same-rack phase, the target can be a shared folder or a Hyper Backup Vault on drogo. For the later remote phase, use a target that works over a WAN link (rsync or Hyper Backup over the network, through a VPN such as UniFi's WireGuard, not an open port). Design the job so that only the destination address changes when drogo moves.
+- Until drogo moves, the backup covers disk or NAS failure and accidental deletion, not site loss: both NAS units are in the same rack on the same UPS. Say so in the guide, so nobody counts it as an off-site copy.
+- What to back up, in priority order: (1) `paperless` share, (2) `postgres_backup`, (3) `proxmox-backup` (guest backups), (4) other irreplaceable data on the `data` share (photos, personal files). Media that can be downloaded again (movies, series, music from the *arr stack) is the bulk of the 5 TB and the lowest priority. Check what is on the share before deciding.
+- Btrfs also allows snapshots on Ymir (Snapshot Replication), which protect against deletion and ransomware on the same NAS. Cheap complement, not a replacement.
+- drogo (DSM Storage Manager, seen 2026-11-25): 2 x 14.6 TB HDD, SHR with 1-drive fault tolerance (a mirror), one volume of 14.3 TB with 5.6 TB used (39 %), about 8.7 TB free. File system not visible in the screenshot. Ymir uses about 5 TB, so a full copy fits, with about 3.7 TB left for versions. Without the re-downloadable media the job is far smaller and keeps many more versions. drogo already holds 5.6 TB of its own data (the `arr` guest writes to its `data` share), so its free space is shared with that.
+- Open: the scope of the first job, which sets its size. Also a monthly scrub on drogo (same as Ymir).
+- Open: restoring. Do one test restore of a folder from drogo before trusting the job, same discipline as the `rproxy` and `db` restores.
+
+### Guest
+- LXC `paperless`, VMID 128, `192.168.0.28`, 4 cores, 3 GB RAM, 512 MB swap, 16 GB local disk, start order 2. Docker plus `compose_stack`, stack in a new `paperless/` folder.
+- OCR is CPU-heavy at import and idle otherwise, so cores are shared in practice. 4 cores are a ceiling for bursts.
+
+### Containers
+- `paperless-ngx` (pinned tag).
+- `gotenberg` (PDF conversion of Office files and emails).
+- `tika` (text extraction for Office and email files). Needed together with Gotenberg for those formats. Skip both if you only scan PDFs and images, and add them later.
+- `redis` (or Valkey), private to the guest's compose network, no published port. Paperless needs a broker. The shared Valkey guest was shelved, so each stack carries its own.
+- Gotenberg and Tika have no authentication and are only on the compose network, never published.
+
+### Storage
+
+| Data | Location | Reason |
+|---|---|---|
+| Documents (`media`) | Ymir, `/mnt/dataYmir/paperless/media`, bind mount | Bulk data stays on Ymir. 5.5 TB free |
+| Consume folder | Ymir, `/mnt/dataYmir/paperless/consume`, bind mount | A scanner or a phone app can drop files here over SMB or NFS |
+| Export folder | Ymir, `/mnt/dataYmir/paperless/export` | Target of the `document_exporter` backup |
+| Search index and classifier (`data`) | Guest local disk | Small, read often. Poor fit for NFS |
+| Database | `db` guest, role `paperless` | PostgreSQL 17, TLS, nightly dumps. Client address `192.168.0.28` |
+
+- Ownership: documents on Ymir need a stable owner. Reuse the idmap approach of the `arr` guest (guest UID/GID 1000 is host 1000) and run Paperless with `USERMAP_UID=1000` and `USERMAP_GID=1000`. The paths to create on Ymir, and the permission fix for DSM POSIX bits noted in the README, are to check at build time.
+- Backups: vzdump skips bind mounts, so the guest backup does not contain the documents. A scheduled `document_exporter` run into `export/` writes a second copy, but on the same Ymir. **Ymir has no backup today (confirmed 2026-11-25), and documents are the one kind of data here that cannot be downloaded again.** A backup of the Paperless share is therefore a prerequisite for putting real documents in Paperless, see "Prerequisite: back up Ymir" below.
+
+### Database role (db guest)
+- Add `paperless` to `postgres_server_services` in `ansible/host_vars/db.yml` with `clients: ["192.168.0.28"]`. Generate its password the way the existing roles do (`postgres/make-secrets.sh`, `db-passwords.env.secret`), then apply with `--tags postgres`.
+- Check the connection limit (`max_connections` is 50) against Authelia and Paperless pools.
+- Paperless's database connection with TLS (`PAPERLESS_DBSSLMODE`) to verify against the current docs, the `db` guest only allows TLS.
+
+### Configuration
+- `PAPERLESS_URL=https://paperless.kornoglab.fr`, route `paperless.kornoglab.fr` to `192.168.0.28:8000`. Own login, no forward-auth.
+- OCR languages: French and English (`PAPERLESS_OCR_LANGUAGE`, extra languages installed through `PAPERLESS_OCR_LANGUAGES`).
+- `PAPERLESS_TIME_ZONE=Europe/Paris`.
+- Secrets (`PAPERLESS_SECRET_KEY`, admin password, database password) in `paperless/.env`, encrypted with git-secret.
+- Email import and notifications need an SMTP server. The relay on orisa is for the Proxmox host only (loopback, see the Authelia section). Mail features are left out until a shared mail path exists (see the end of the Authelia notifier note).
+
+### Checks
+1. `https://paperless.kornoglab.fr` loads with a valid certificate, admin can log in.
+2. Drop a scanned PDF in `consume/`: it is OCRed, indexed and searchable.
+3. Upload a `.docx` and an `.eml`: they convert through Gotenberg and Tika (skip if those two are left out).
+4. Files in `media/` on Ymir show the expected owner on both sides.
+5. Run `document_exporter`, check the export folder.
+6. Restore test: restore the guest from vzdump and the database from the nightly dump, confirm documents still open. Same restore discipline as the `rproxy` and `db` guests.
+
+## Order of work
+
+1. **Authelia** (Part 1, `db` already has its role). Without it nothing else is blocked, but it exercises the guest-creation path again.
+2. **Monitoring** (Part 2). Then re-measure RAM before adding anything else, as it shows what the guests really use.
+3. **Ymir backup** (Part 3, prerequisite). Choose a target and set it up before importing real documents.
+4. **Paperless** (Part 3).
+
+Each guest follows the existing pattern:
+1. `ansible/host_vars/<name>.yml` and the host in `inventory/hosts.yml`.
+2. Row in `ip-inventory.md` and UniFi DNS records (by you).
+3. Secrets generated and encrypted with git-secret (by you).
+4. `ansible-playbook site.yml --limit <name>` creates the guest, then `--tags docker,stacks` deploys it. Always `--check` first.
+5. `rproxy` route files, applied with `--limit rproxy --tags stacks`.
+6. Backup job already covers all guests (02:00, `ymir-backup`). Confirm the new guest appears and do one restore test.
+
+## Open points
+
+- Docker log access for the agents: recommendation is B (files plus a container-name tag), needs your yes.
+- Ymir backup to drogo: drogo's free space, the folders in scope, the schedule, and the later move to another location (VPN and target type).
+- Schedule a monthly data scrub on Ymir (never run so far).
+- Do you want Tika and Gotenberg from the start, or only PDF and image scans?
+- Metrics for Ymir: node-exporter container or SNMP.
+- Whether Grafana and Paperless should later use Authelia as an OIDC provider, which would make Authelia a dependency for them.
+
+## Needs the user
+
+UniFi DNS records, generating and encrypting secrets, the Proxmox API token for the exporter, creating the folders on Ymir, the apply commands, the first logins (Authelia WebAuthn registration, Grafana admin, Paperless admin).
