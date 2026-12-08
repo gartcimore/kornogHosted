@@ -3,7 +3,8 @@
 # Not part of a normal run (tag `never`). Secret files come from git-secret:
 # run `git secret reveal` first.
 ymir_stack_ssh_host: 192.168.0.54
-ymir_stack_ssh_user: gart       # needs sudo without a password for docker, or docker group + ymir_stack_sudo: ""
+ymir_stack_ssh_user: gart       # in the DSM `docker` group (sudo on DSM asks for a password), see ansible/README.md
+ymir_stack_sudo: ""             # call docker directly, no sudo
 ymir_stack_root: /volume1/docker
 
 ymir_stack_stacks:

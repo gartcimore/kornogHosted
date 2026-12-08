@@ -67,7 +67,7 @@ It is opt-in (tag `never` on the play): a normal `site.yml` run does not touch Y
 
 Settings (defaults in `roles/ymir_stack/defaults/main.yml`): `ymir_stack_ssh_user` / `ymir_stack_ssh_host`, `ymir_stack_root` (`/volume1/docker`), `ymir_stack_docker` (`/usr/local/bin/docker`), `ymir_stack_compose` (`<docker> compose`; set to `/usr/local/bin/docker-compose` if DSM has no compose plugin), `ymir_stack_sudo` (`sudo -n`; set `""` when the user is in the `docker` group), `ymir_stack_autostart` (false: copy only).
 
-Requirements on Ymir: SSH enabled (Control Panel > Terminal & SNMP), the key of the controller in `~/.ssh/authorized_keys` of the user, and that user allowed to run docker (a DSM administrator with passwordless sudo, or in the `docker` group).
+Requirements on Ymir: SSH enabled (Control Panel > Terminal & SNMP), the key of the controller in `~/.ssh/authorized_keys` of the user, and that user allowed to run docker. On DSM, `sudo` asks for a password, so use the `docker` group: `sudo synogroup --add docker <user>` (log in again afterwards). The group alone is not enough, because DSM 7 creates `/var/run/docker.sock` as `root:root`. Fix it with `sudo chown root:docker /var/run/docker.sock`, and keep it across reboots with a DSM Task Scheduler task (triggered task, user root, event Boot-up, script `sleep 30; chown root:docker /var/run/docker.sock`). Then `docker ps` works without sudo and `ymir_stack_sudo: ""` is set in `host_vars/ymir.yml`.
 
 ### Secret files (`acme/acme.secrets.env`)
 
