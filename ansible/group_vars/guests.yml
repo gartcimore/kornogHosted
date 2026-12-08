@@ -1,5 +1,5 @@
 ---
-# SSH access to the LXC guests (role guest_admin, docs/orisa-proxmox-setup.md, section 7g).
+# SSH access to the LXC guests (role guest_admin, docs/orisa-proxmox-setup.md, section 7i).
 # Rollout in two phases. Change one value at a time and verify in between.
 #   guest_connect_user: root   Ansible connects as root (a new guest has only root).
 #   guest_connect_user: gart   Ansible connects as gart and uses sudo. Set it after phase 1

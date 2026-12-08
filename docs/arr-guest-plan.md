@@ -1,5 +1,7 @@
 # Plan: the `arr` guest (CT 123)
 
+> Guest access: the `ssh root@192.168.0.2x` commands below date from before the `gart` admin user (guide section 7i). Once phase 2 is applied, root login is refused: use `ssh gart@<ip> 'sudo <command>'` (for the tar extraction, `sudo tar ...` on the guest side).
+
 Status: **done, running since 2026-11-17.** Cutover finished: data copied, stack started in the guest, `rproxy` routes deployed, UniFi records moved to `192.168.0.21`. Remaining: the deferred Homarr integration edits (step 7) and retiring heimdall after a few days. Written after reading `parr/docker-compose.yml`, `.env.sample`, `arr.service` and the webhook files.
 
 Target: LXC `arr`, `192.168.0.23`, VMID 123 (reserved in [ip-inventory.md](ip-inventory.md)). It runs the `parr` stack without Traefik, Jellyfin and the webhook.

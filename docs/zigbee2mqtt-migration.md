@@ -1,5 +1,7 @@
 # Zigbee2MQTT: move from Ymir to the `zigbee` guest
 
+> Guest access: these commands use `gart` with `sudo` (guide section 7i, phase 1 done). On a guest that has no `gart` user yet, use `root@192.168.0.24` and drop the `sudo`.
+
 Zigbee2MQTT (z2m) runs today as a container on Ymir (Synology), behind nginx-proxy (`z2m.kornoglab.fr` -> `192.168.0.54:8099`). It moves to its own LXC guest on orisa: `zigbee`, VMID 124, `192.168.0.24`, behind Traefik on `rproxy`. Background and design: [orisa-proxmox-setup.md](orisa-proxmox-setup.md) section 7h.
 
 Facts used below:
@@ -47,7 +49,7 @@ ansible-playbook site.yml --limit orisa,zigbee -K -e compose_stack_autostart=fal
 
 (`--check` cannot show the guest's inner tasks, because the guest does not exist yet. It shows that the guest would be created.) The guest is included in the nightly vzdump (`--all`) from the next night.
 
-Check: `ssh root@192.168.0.24 'docker --version; ls -l /opt/zigbee2mqtt /opt/zigbee2mqtt/data; systemctl is-enabled zigbee2mqtt'` shows Docker, `docker-compose.yml`, `data/secret.yaml` (mode 600), a base `data/configuration.yaml`, and the unit not enabled.
+Check: `ssh gart@192.168.0.24 'sudo docker --version; sudo ls -l /opt/zigbee2mqtt /opt/zigbee2mqtt/data; systemctl is-enabled zigbee2mqtt'` shows Docker, `docker-compose.yml`, `data/secret.yaml` (mode 600), a base `data/configuration.yaml`, and the unit not enabled.
 
 ## 2. Copy the data
 
@@ -60,8 +62,8 @@ ssh gart@192.168.0.54 'cd <YMIR_STACK_DIR> && sudo /usr/local/bin/docker compose
 Copy the data through the workstation (no direct Ymir-to-guest ssh needed):
 
 ```bash
-ssh gart@192.168.0.54 'sudo tar -C <YMIR_Z2M_DIR> -cf - .' | ssh root@192.168.0.24 'tar -C /opt/zigbee2mqtt/data -xpf -'
-ssh root@192.168.0.24 'chmod 600 /opt/zigbee2mqtt/data/configuration.yaml /opt/zigbee2mqtt/data/secret.yaml; ls -l /opt/zigbee2mqtt/data'
+ssh gart@192.168.0.54 'sudo tar -C <YMIR_Z2M_DIR> -cf - .' | ssh gart@192.168.0.24 'sudo tar -C /opt/zigbee2mqtt/data -xpf -'
+ssh gart@192.168.0.24 'sudo chmod 600 /opt/zigbee2mqtt/data/configuration.yaml /opt/zigbee2mqtt/data/secret.yaml; sudo ls -l /opt/zigbee2mqtt/data'
 ```
 
 This overwrites the base `configuration.yaml` with the migrated one, which keeps friendly names, groups and device settings. If the copy also brought an old `secret.yaml`, restore the repo's copy: `ansible-playbook site.yml --limit zigbee --tags stacks -e compose_stack_autostart=false`.
@@ -77,7 +79,7 @@ Then edit `/opt/zigbee2mqtt/data/configuration.yaml` on the guest:
 
 [OWNER]
 ```bash
-ssh root@192.168.0.24 'systemctl enable --now zigbee2mqtt; sleep 20; docker logs --tail 50 zigbee2mqtt'
+ssh gart@192.168.0.24 'sudo systemctl enable --now zigbee2mqtt; sleep 20; sudo docker logs --tail 50 zigbee2mqtt'
 ```
 To keep it enabled in later Ansible runs, nothing else is needed: a run without `compose_stack_autostart=false` keeps it enabled and restarts it when files changed.
 
@@ -120,7 +122,7 @@ Then archive or delete `<YMIR_Z2M_DIR>` and the `z2m-backup-*.tgz` (they contain
 
 Valid until step 7 is done.
 
-1. [OWNER] Stop the guest: `ssh root@192.168.0.24 'systemctl disable --now zigbee2mqtt'`. Confirm: `docker ps` there is empty.
+1. [OWNER] Stop the guest: `ssh gart@192.168.0.24 'sudo systemctl disable --now zigbee2mqtt'`. Confirm: `docker ps` there is empty.
 2. [OWNER] Start the Ymir container: `ssh gart@192.168.0.54 'cd <YMIR_STACK_DIR> && sudo /usr/local/bin/docker compose start zigbee2mqtt'`.
 3. [OWNER] UniFi: point `z2m` back to `192.168.0.54`. If the route was moved: `git revert` the route commit (or `git mv` the file back to `pending/`) and re-run the `rproxy` stacks apply.
 4. Devices paired or renamed while the guest was running exist only on the guest. Copy `database.db` and `configuration.yaml` back first if that matters. If the network was not changed, Ymir's old data is still valid.

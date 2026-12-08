@@ -15,6 +15,7 @@ Rebuilds the configuration described in [`docs/orisa-proxmox-setup.md`](../docs/
 | `roles/postfix_relay` | Postfix on orisa for email notifications: direct delivery on port 25 to an OVH redirection address (default mode `direct`, no secret), IPv4 only, bounces to a log-only sink so they never loop back to root, a Discord queue alert (timer), and optionally (`-e postfix_relay_manage_matchers=true`) the matchers `default-matcher` (Discord, everything) and `email` (all types, never `system-mail` or severity `unknown`). Optional fallback `postfix_relay_mode: relay` (authenticated SMTP, OVH or Gmail profile, login from `postfix/relay.env`). Off until `postfix_relay_enabled: true`. Tag `postfix`. Applied 2026-11-21 (guide section 7d) |
 | `roles/disk_alert` | One timer on orisa (every 15 min) that posts to Discord when the host root filesystem, the LVM-thin pool (data or metadata) or the root filesystem of a guest (`pct exec <vmid> -- df`, every guest in the inventory) is 85% used or more. Repeats at most every 24 h, posts a recovery message. Reads `/etc/nut/discord.env` (installed by `nut_client`), never fails the unit. Tag `diskalert`. Guide section 7e |
 | `roles/boot_alert` | Oneshot unit that posts "orisa started at ..., previous shutdown clean/not clean ..." to Discord at each boot. Reads `/etc/nut/discord.env`, never fails the boot. Tag `bootalert`. Guide section 7f |
+| `roles/guest_admin` | On every guest: user `gart` with the keys root has, `sudo` (NOPASSWD), and in phase 2 an sshd drop-in (no root, no password login, `AllowUsers gart`) with `sshd -t` and visudo checks and a lockout guard. Switches in `group_vars/guests.yml`: `guest_connect_user` (root, then gart + sudo) and `guest_admin_lock_root`. Tag `access`. Guide section 7i (two-phase rollout, rollback) |
 | `roles/lxc_guest` | Downloads the template, creates and starts each guest |
 | `roles/postgres_server` | Native PostgreSQL 17 for the `db` guest: roles and databases per service, TLS with the wildcard certificate (kept fresh by a timer), `pg_hba` per client address, nightly dumps to Ymir with a failure alert, a Discord warning when the certificate has fewer than `postgres_server_cert_warn_days` (14) days left, guest time zone `postgres_server_timezone` (Europe/Paris). Tag `postgres`. Needs `postgres/db-passwords.env` and `nut/discord.env`. Applied 2026-11-18 (guide section 7c) |
 | `roles/docker_host` | Time zone, Docker CE and compose plugin |
@@ -96,7 +97,7 @@ Change `acme/` or `host_vars/ymir.yml`, run the same command again. Then `docker
 1. Pick an address and VMID (convention: VMID is `1` + last octet) and record it in `docs/ip-inventory.md`.
 2. Add the host under `guests:` in `inventory/hosts.yml`.
 3. Create `host_vars/<name>.yml` from `host_vars/rproxy.yml`.
-4. `ansible-playbook site.yml -K --limit orisa,<name>`
+4. `ansible-playbook site.yml -K --limit orisa,<name>`, then the access play as root for the new guest (`--limit <name> --tags access -e guest_connect_user=root`, guide section 7i), then a normal run.
 5. A guest with native services and no Docker (like `db`): also add it under `native_guests:` in the inventory and give it its own play or role in `site.yml`. Docker and compose stacks run only on `guests:!native_guests`.
 
 ## Limits (read before relying on it)

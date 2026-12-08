@@ -1,5 +1,5 @@
 ---
-# Admin user on the LXC guests (docs/orisa-proxmox-setup.md, section 7g).
+# Admin user on the LXC guests (docs/orisa-proxmox-setup.md, section 7i).
 guest_admin_user: gart
 # The keys of the admin user are copied from this file on the guest. pct create wrote the
 # keys of lxc_ssh_keys_file there, so the admin user gets the same keys as root had.

@@ -741,7 +741,57 @@ Zigbee2MQTT moves off Ymir (Synology) into its own LXC guest: VMID 124, `192.168
 - **Only one instance** may talk to the coordinator at a time. The role is applied with `-e compose_stack_autostart=false` first.
 
 Steps, rollback and checks: [zigbee2mqtt-migration.md](zigbee2mqtt-migration.md).
+## 7i. SSH on the LXC guests: `gart` admin user, no root and no password login (role `guest_admin`) — defined, not applied
+### Decisions and why
+- Today the guests accept root by key (`lxc_ssh_keys_file`, `pct create --ssh-public-keys`) and Ansible connects as root. The role (tag `access`, play "Guest admin user, sudo and SSH hardening" in `site.yml`, applied to every guest) creates `gart` with the same keys, installs `sudo`, and in phase 2 locks root and password login. The Proxmox host is out of scope: it already has key-only SSH and `PermitRootLogin no` (section 3).
+- **`NOPASSWD` sudo for `gart` (accepted by the owner).** The guests have no user password, `gart` has a locked password (`*`) and logs in by key only, so password sudo could never succeed. Trade-off: whoever holds a key in `gart`'s `authorized_keys` (or a session of `gart`) is root on the guest without a second factor. The gain over root login is the audit trail (`sudo` lines in the journal) and the end of root and password logins. Root stays reachable from orisa without any SSH: `pct exec <vmid> -- bash` (and `pct enter`).
+- The sudoers drop-in `/etc/sudoers.d/90-guest-admin` is installed through `visudo -cf`: a bad file is rejected and the old one is kept. Keys are copied from `/root/.ssh/authorized_keys` on the guest (written by `pct create`). The role stops if that file has no key.
+- Phase 2 writes `/etc/ssh/sshd_config.d/10-guest-admin.conf`: `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin no`, `AllowUsers gart`. Before it, the role logs in as `gart` from the controller and runs `sudo -n true` (nothing is locked if that fails), checks that `sshd_config` includes the drop-in directory, then tests the file and the full configuration (`sshd -t`). On a failed test the previous drop-in is restored (or the new one removed) and nothing is reloaded. sshd is reloaded, never restarted, so open sessions stay up. `guest_admin_root_login: prohibit-password` is a documented intermediate step (root by key still allowed, `AllowUsers gart root`).
+- Switch variables (`ansible/group_vars/guests.yml`): `guest_connect_user` (`root` today, then `gart`: the inventory sets `ansible_user` and `ansible_become` from it) and `guest_admin_lock_root` (phase 2). Nothing flips silently.
+- Roles on guests checked: `docker_host`, `compose_stack` (including the `cert_watch` timer files) and `postgres_server` only write root-owned files and run commands as root, which `become` provides. `postgres_server` used `su` because the guest had no sudo; it now uses sudo (installed by this role, which runs before it). `lxc_guest`, `disk_alert` and `boot_alert` run on orisa and are unchanged. Tasks delegated to the controller already set `become: false`.
+### Phase 1: create `gart` and sudo (root login unchanged)
+```bash
+cd ansible
+ansible-playbook site.yml --check --diff --limit rproxy,jellyfin,arr,db,zigbee --tags access
+ansible-playbook site.yml --limit rproxy,jellyfin,arr,db,zigbee --tags access
+# per guest, from pachimari, in a NEW terminal (192.168.0.21 rproxy, .22 jellyfin, .23 arr, .26 db, .24 zigbee)
+ssh gart@192.168.0.21 'id; sudo -n true && echo sudo-ok'
+```
+`--check` stops early on a guest that has no `sudo` yet (the later tasks need it); the real run is safe. Every guest must print `sudo-ok`. Then set `guest_connect_user: gart` in `group_vars/guests.yml`, and check that a normal run works: `ansible-playbook site.yml --check --diff --limit rproxy,jellyfin,arr,db,zigbee`.
+### Phase 2: lock root and password login
+```bash
+# set guest_admin_lock_root: true in group_vars/guests.yml (or pass -e), then
+ansible-playbook site.yml --check --diff --limit rproxy,jellyfin,arr,db,zigbee --tags access
+ansible-playbook site.yml --limit rproxy --tags access      # one guest first
+ssh gart@192.168.0.21 'sudo -n true && echo sudo-ok'
+ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no gart@192.168.0.21   # must be refused
+ssh root@192.168.0.21 true                                                              # must be refused
+ansible-playbook site.yml --limit jellyfin,arr,db,zigbee --tags access
+```
+Keep an existing SSH session open to the guest while running phase 2.
+### Rollback (works without SSH, from orisa as gart/root)
+```bash
+# host: remove the sshd drop-in on guest 121 (use 122, 123, 126, 124 for the others), root and password login come back
+sudo pct exec 121 -- rm -f /etc/ssh/sshd_config.d/10-guest-admin.conf
+sudo pct exec 121 -- sshd -t
+sudo pct exec 121 -- systemctl reload ssh
+# remove gart and sudo completely (optional)
+sudo pct exec 121 -- rm -f /etc/sudoers.d/90-guest-admin
+sudo pct exec 121 -- userdel -r gart
+```
+Then set `guest_admin_lock_root: false` and `guest_connect_user: root` in `group_vars/guests.yml` (a run with `lock_root: false` also removes the drop-in by itself). Do the drop-in step first: it is the only one that can lock someone out.
+### New or rebuilt guest
+`lxc_guest` still creates the guest with root and the keys (it runs on orisa as root, unchanged). `gart` does not exist yet, so run the access play as root once, then the normal run:
+```bash
+ansible-playbook site.yml --limit orisa,<name> --tags lxc
+ansible-playbook site.yml --limit <name> --tags access -e guest_connect_user=root -e guest_admin_lock_root=false
+ansible-playbook site.yml --limit <name>
+```
+After a rebuild the host key changes: `ssh-keygen -R <ip>`.
+### Tested and not tested
+Tested locally (no container runtime was usable in the review sandbox): the sshd drop-in rendered for `no`, `prohibit-password` and an invalid value, checked with `sshd -t` (the invalid value is rejected), and the sudoers line checked with `visudo -cf` (a malformed line is rejected). `ansible-playbook --syntax-check` and `ansible-lint` pass. Not run: the role itself against a Debian 13 guest (user creation with a locked password and key login, the rescue path), the real guests, and phase 2. Test it first on a throwaway guest, or on `zigbee`, which holds no data yet.
 
+---
 ## 8. Guests for the `parr` stack
 
 ### Layout: one guest per service or grouped?
