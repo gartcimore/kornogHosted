@@ -1,72 +1,35 @@
 # Zigbee2MQTT
 
-Zigbee2MQTT bridge running as a standalone container, connecting to the SLZB-MR3 coordinator over TCP and publishing to the Mosquitto MQTT broker on Home Assistant.
+Zigbee2MQTT bridge as a standalone container. It connects to the SLZB-MR3 coordinator over TCP (`tcp://192.168.0.10:6638`, no USB passthrough) and publishes to the Mosquitto broker on Home Assistant (`192.168.0.30:1883`).
 
-## Setup
+**Where it runs:** the LXC guest `zigbee` on orisa (`192.168.0.24`, VMID 124), deployed by Ansible (`ansible/host_vars/zigbee.yml`, role `compose_stack`) to `/opt/zigbee2mqtt`. It used to run on Ymir. Migration steps and rollback: [`docs/zigbee2mqtt-migration.md`](../docs/zigbee2mqtt-migration.md). Only one instance may talk to the coordinator at a time.
 
-1. Copy the env sample and adjust if needed:
+## Files
 
-```bash
-cp .env.sample .env
-```
+| File | Purpose |
+|---|---|
+| `docker-compose.yml` | The service. Data in `${Z2M_DATA_DIR:-./data}`, frontend on port 8099 |
+| `.env.sample` | Optional `TZ` and `Z2M_DATA_DIR` (defaults are in the compose file) |
+| `secret.yaml.sample` | Template of `secret.yaml`: MQTT login and Zigbee network identity. The plain file is gitignored; only `secret.yaml.secret` (git-secret) is committed |
+| `configuration.base.yaml` | Base configuration for a NEW install, copied to `data/configuration.yaml` only when none exists |
 
-2. Create the Z2M configuration file in the data volume:
+`configuration.yaml` in the data directory is not managed after the first install: Zigbee2MQTT rewrites it (friendly names, groups). It is backed up with the guest (vzdump). It reads the secrets with `'!secret <name>'` from `secret.yaml` in the same directory.
 
-```bash
-mkdir -p ../volumes/zigbee2mqtt
-```
+## Fresh install (no existing network)
 
-Then place `configuration.yaml` in `../volumes/zigbee2mqtt/` (see below).
+1. `cp secret.yaml.sample secret.yaml`, set the MQTT login, and a new network key (16 numbers 0-255) and ids; `git secret add secret.yaml && git secret hide`.
+2. `cd ansible && ansible-playbook site.yml --limit orisa,zigbee -K`.
 
-3. Start:
+## Migration from Ymir or the Home Assistant add-on
 
-```bash
-docker compose up -d
-```
+Use [`docs/zigbee2mqtt-migration.md`](../docs/zigbee2mqtt-migration.md). Keep the network key, `pan_id`, `ext_pan_id` and `channel` of the old install, or all devices must be re-paired.
 
-## configuration.yaml
+## MQTT broker (Home Assistant)
 
-Create `../volumes/zigbee2mqtt/configuration.yaml` with:
-
-```yaml
-homeassistant: true
-permit_join: false
-mqtt:
-  base_topic: zigbee2mqtt
-  server: mqtt://HA_IP:1883
-  user: MQTT_USER
-  password: MQTT_PASSWORD
-serial:
-  port: tcp://MR3_IP:6638
-  adapter: ember
-  baudrate: 115200
-frontend:
-  port: 8099
-advanced:
-  transmit_power: 20
-  log_level: info
-```
-
-Replace `HA_IP`, `MQTT_USER`, `MQTT_PASSWORD`, and `MR3_IP` with your actual values.
-
-## Migration from HA add-on
-
-1. Stop the Z2M add-on in Home Assistant (disable watchdog + stop).
-2. Copy these files from the HA add-on data directory to `../volumes/zigbee2mqtt/`:
-   - `configuration.yaml` (edit `serial.port` to use TCP address)
-   - `database.db` (device database)
-   - `state.json` (last known device states)
-   - `coordinator_backup.json` (network backup)
-3. Edit `configuration.yaml`:
-   - Change `serial.port` to `tcp://MR3_IP:6638`
-   - Add the `mqtt` section with the HA Mosquitto credentials
-   - Set `frontend.port: 8099`
-4. Start: `docker compose up -d`
-5. Verify Z2M frontend is accessible at `http://NAS_IP:8099`
-6. In HA, the MQTT integration should auto-discover devices as before (same base_topic).
+- A Mosquitto login for Zigbee2MQTT (read/write on `zigbee2mqtt/#` and `homeassistant/#`), listening on the LAN, port 1883.
+- Home Assistant's MQTT integration needs no change while the broker, `base_topic` (`zigbee2mqtt`) and discovery prefix (`homeassistant`) stay the same.
 
 ## Notes
 
-- The container connects to the MR3 coordinator via TCP (port 6638) — no USB passthrough needed.
-- MQTT must be accessible from the NAS. Ensure Mosquitto on HA listens on the LAN interface (not just localhost).
-- The Z2M frontend is exposed on port 8099.
+- Frontend: `http://192.168.0.24:8099`, and `https://z2m.kornoglab.fr` through Traefik after the cutover (`rproxy/traefik/pending/routes-z2m.yml`).
+- After editing `secret.yaml` or the compose file, rerun the Ansible command; the unit restarts the stack when a file changed.

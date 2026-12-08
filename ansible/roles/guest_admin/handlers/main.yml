@@ -1,0 +1,6 @@
+---
+# Reload, never restart: running sessions stay up. Debian names the unit `ssh`.
+- name: Reload sshd
+  ansible.builtin.service:
+    name: ssh
+    state: reloaded

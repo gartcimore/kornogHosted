@@ -1,0 +1,61 @@
+---
+# One stack. Everything runs on the controller; remote work is one ssh call per step.
+- name: Build the file list
+  ansible.builtin.set_fact:
+    ymir_stack_dir: "{{ ymir_stack_root }}/{{ stack.name }}"
+    ymir_stack_ssh: "{{ ['ssh'] + ymir_stack_ssh_args.split() + [ymir_stack_ssh_user ~ '@' ~ ymir_stack_ssh_host] }}"
+    ymir_stack_items: >-
+      {%- set out = [] -%}
+      {%- for f in stack.files | default(['docker-compose.yml']) -%}
+      {%- set _ = out.append({'src': stack.src ~ '/' ~ f, 'dest': f, 'mode': '0644', 'secret': false}) -%}
+      {%- endfor -%}
+      {%- if stack.env is defined -%}
+      {%- set _ = out.append({'src': ymir_stack_work.path ~ '/' ~ stack.name ~ '.env', 'dest': '.env', 'mode': '0600', 'secret': true}) -%}
+      {%- endif -%}
+      {%- for s in stack.secret_files | default([]) -%}
+      {%- set _ = out.append({'src': s.src, 'dest': s.dest, 'mode': '0600', 'secret': true}) -%}
+      {%- endfor -%}
+      {{ out }}
+
+# The .env holds no secrets today, but nothing stops one from being added: not shown.
+- name: Render .env
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ ymir_stack_work.path }}/{{ stack.name }}.env"
+    mode: "0600"
+  check_mode: false
+  changed_when: false
+  diff: false
+  no_log: true
+  when: stack.env is defined
+
+- name: Create the directory on Ymir
+  ansible.builtin.command:
+    argv: "{{ ymir_stack_ssh + ['mkdir -p -m 0755 ' ~ (ymir_stack_dir | quote)] }}"
+  changed_when: false
+  # Dry run: do not create anything on Ymir; the checksum below then reads empty.
+  when: not ansible_check_mode
+
+- name: Nothing changed yet
+  ansible.builtin.set_fact:
+    ymir_stack_any_change: false
+
+- name: Compare and copy the files
+  ansible.builtin.include_tasks: file.yml
+  loop: "{{ ymir_stack_items }}"
+  loop_control:
+    loop_var: file
+    label: "{{ stack.name }}/{{ file.dest }}"
+
+- name: Start the stack (docker compose up -d)
+  ansible.builtin.command:
+    argv: "{{ ymir_stack_ssh + [remote] }}"
+  vars:
+    remote: >-
+      cd {{ ymir_stack_dir | quote }} && {{ ymir_stack_sudo }} {{ ymir_stack_compose }} up -d
+      {{ '--force-recreate' if ymir_stack_any_change else '' }}
+  register: ymir_stack_up
+  # Bind-mounted files (entrypoint.sh) are not noticed by compose, so any copied
+  # file recreates the containers. compose reports on stderr; "Running" alone means nothing was touched.
+  changed_when: "(ymir_stack_up.stderr ~ ymir_stack_up.stdout) is search('Started|Recreated|Created|Pulled')"
+  when: ymir_stack_autostart | bool

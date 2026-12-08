@@ -1,0 +1,49 @@
+---
+# Copies one file when its SHA-256 differs from the one on Ymir. DSM needs
+# sha256sum, cat, chmod and mv from BusyBox or coreutils; no Python.
+- name: Local checksum
+  ansible.builtin.stat:
+    path: "{{ file.src }}"
+    checksum_algorithm: sha256
+  check_mode: false
+  register: ymir_stack_local
+
+- name: Fail when the source file is missing
+  ansible.builtin.fail:
+    msg: "{{ file.src }} does not exist on the controller."
+  when: not ymir_stack_local.stat.exists
+
+- name: Checksum on Ymir
+  ansible.builtin.command:
+    argv: "{{ ymir_stack_ssh + ['sha256sum ' ~ ((ymir_stack_dir ~ '/' ~ file.dest) | quote) ~ ' 2>/dev/null || true'] }}"
+  check_mode: false
+  changed_when: false
+  register: ymir_stack_remote
+
+- name: Compare
+  ansible.builtin.set_fact:
+    ymir_stack_differs: "{{ (ymir_stack_remote.stdout.split() | first | default('')) != ymir_stack_local.stat.checksum }}"
+
+- name: Copy the file to Ymir
+  ansible.builtin.shell:
+    cmd: >-
+      {{ ymir_stack_ssh | map('quote') | join(' ') }}
+      {{ ('cat > ' ~ tmp ~ ' && chmod ' ~ file.mode ~ ' ' ~ tmp ~ ' && mv ' ~ tmp ~ ' ' ~ dst) | quote }}
+      < {{ file.src | quote }}
+  vars:
+    dst: "{{ (ymir_stack_dir ~ '/' ~ file.dest) | quote }}"
+    tmp: "{{ (ymir_stack_dir ~ '/.' ~ file.dest ~ '.new') | quote }}"
+  no_log: "{{ file.secret }}"
+  changed_when: true
+  when: ymir_stack_differs
+  register: ymir_stack_copy
+
+- name: Report a file that would be copied (check mode)
+  ansible.builtin.debug:
+    msg: "{{ stack.name }}/{{ file.dest }} differs from Ymir and would be copied, then the stack recreated."
+  when: ymir_stack_differs and ansible_check_mode
+
+- name: Remember the change
+  ansible.builtin.set_fact:
+    ymir_stack_any_change: true
+  when: ymir_stack_differs

@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Restart {{ item.cert_watch.container }} when its certificate changed
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/{{ item.name }}-cert-watch

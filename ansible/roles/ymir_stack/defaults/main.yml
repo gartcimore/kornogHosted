@@ -1,0 +1,30 @@
+---
+# Deploys compose stacks to Ymir (Synology DSM, Container Manager) over plain
+# SSH. Nothing runs through Ansible modules on DSM, so DSM needs no Python.
+# The controller runs `ssh`; the inventory host `ymir` uses ansible_connection: local.
+
+# Where to log in. The user needs sudo without a password (or docker group
+# membership, then set ymir_stack_sudo to "").
+ymir_stack_ssh_host: 192.168.0.54
+ymir_stack_ssh_user: gart
+ymir_stack_ssh_args: "-o BatchMode=yes -o StrictHostKeyChecking=accept-new"
+
+# One directory per service under this root: <root>/<name>.
+ymir_stack_root: /volume1/docker
+
+# Commands on DSM. Container Manager installs docker in /usr/local/bin.
+ymir_stack_docker: /usr/local/bin/docker
+ymir_stack_compose: "{{ ymir_stack_docker }} compose"
+ymir_stack_sudo: "sudo -n"
+
+# false: copy the files but do not run `docker compose up -d`.
+ymir_stack_autostart: true
+
+# The stacks to deploy (host_vars/ymir.yml). A stack has:
+#   name          service name, directory name under the root
+#   src           local directory holding docker-compose.yml
+#   files         names (in src) copied next to the compose file, default: docker-compose.yml
+#   env           mapping rendered to <dir>/.env (compose variables, not secrets)
+#   secret_files  files on the controller (git-secret, revealed) copied with mode 0600:
+#                 src (path on the controller), dest (name in the directory)
+ymir_stack_stacks: []

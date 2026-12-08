@@ -4,9 +4,13 @@
 #   src           local directory copied to the guest, or
 #   repo, version git repository cloned to the guest (pin version to a commit)
 #   dest          target directory, default /opt/<name>
-#   files         extra files: src, dest (relative to the stack directory), mode
+#   dirs          subdirectories of the stack directory to create (for files)
+#   files         extra files: src, dest (relative to the stack directory), mode,
+#                 force (default true; false keeps an existing file)
 #   systemd_unit  unit name that runs `docker compose up` and starts at boot;
 #                 without it the stack is started with `docker compose up -d`
+#   cert_watch    container (required), cert, key, interval: restart the
+#                 container when the certificate files change (timer, daily)
 - name: Stack directory
   ansible.builtin.file:
     path: "{{ item.dest | default('/opt/' ~ item.name) }}"
@@ -15,6 +19,15 @@
   loop: "{{ compose_stacks | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
+
+- name: Stack subdirectories
+  ansible.builtin.file:
+    path: "{{ item.0.dest | default('/opt/' ~ item.0.name) }}/{{ item.1 }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ compose_stacks | default([]) | subelements('dirs', skip_missing=True) }}"
+  loop_control:
+    label: "{{ item.0.name }}/{{ item.1 }}"
 
 - name: Stack repository
   ansible.builtin.git:
@@ -43,6 +56,7 @@
     src: "{{ item.1.src }}"
     dest: "{{ item.0.dest | default('/opt/' ~ item.0.name) }}/{{ item.1.dest }}"
     mode: "{{ item.1.mode | default('0644') }}"
+    force: "{{ item.1.force | default(true) }}"
   loop: "{{ compose_stacks | default([]) | subelements('files', skip_missing=True) }}"
   loop_control:
     label: "{{ item.0.name }}/{{ item.1.dest }}"
@@ -87,3 +101,45 @@
   loop_control:
     label: "{{ item.name }}"
   when: compose_stack_autostart | bool
+
+# Stacks with a `cert_watch` key (see the header): a script plus a timer that
+# restarts the container when the certificate files changed.
+- name: Certificate watch script
+  ansible.builtin.template:
+    src: cert-watch.sh.j2
+    dest: "/usr/local/sbin/{{ item.name }}-cert-watch"
+    owner: root
+    group: root
+    mode: "0750"
+  loop: "{{ compose_stacks | default([]) | selectattr('cert_watch', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Certificate watch units
+  ansible.builtin.template:
+    src: "cert-watch.{{ unit }}.j2"
+    dest: "/etc/systemd/system/{{ item.0.name }}-cert-watch.{{ unit }}"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    unit: "{{ item.1 }}"
+  loop: "{{ compose_stacks | default([]) | selectattr('cert_watch', 'defined') | product(['service', 'timer']) | list }}"
+  loop_control:
+    label: "{{ item.0.name }}-cert-watch.{{ item.1 }}"
+  register: compose_stack_cert_units
+
+# Not a handler: the timer must be known to systemd before it is started.
+- name: Reload systemd after a certificate watch unit change  # noqa: no-handler
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: compose_stack_cert_units is changed
+
+- name: Certificate watch timers enabled
+  ansible.builtin.systemd_service:
+    name: "{{ item.name }}-cert-watch.timer"
+    enabled: true
+    state: started
+  loop: "{{ compose_stacks | default([]) | selectattr('cert_watch', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"

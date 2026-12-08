@@ -1,0 +1,20 @@
+# NOT LIVE. Traefik only loads rproxy/traefik/dynamic/. Cutover step of
+# docs/zigbee2mqtt-migration.md: after Zigbee2MQTT runs on the `zigbee` guest,
+#   git mv rproxy/traefik/pending/routes-z2m.yml rproxy/traefik/dynamic/
+#   ansible-playbook site.yml --limit orisa,rproxy --tags stacks -K
+# then point the UniFi A record z2m.kornoglab.fr at 192.168.0.21.
+# Traefik proxies WebSockets (frontend live view) without extra settings.
+
+http:
+  routers:
+    z2m:
+      rule: Host(`z2m.kornoglab.fr`)
+      entryPoints: [websecure]
+      tls: {}
+      service: z2m
+
+  services:
+    z2m:
+      loadBalancer:
+        servers:
+          - url: http://192.168.0.24:8099

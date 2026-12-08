@@ -1,0 +1,29 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Restarts the container "{{ item.cert_watch.container }}" when its certificate files changed.
+# Traefik's file provider watches the dynamic config directory, not the files a
+# certFile points to, and skips a reload when the config text is unchanged, so a
+# renewed certificate is only picked up after a restart.
+# State: the checksum of the files the container was last started with.
+set -euo pipefail
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+CERT={{ item.cert_watch.cert | default('/certs/fullchain.pem') | quote }}
+KEY={{ item.cert_watch.key | default('/certs/key.pem') | quote }}
+CONTAINER={{ item.cert_watch.container | quote }}
+STATE={{ ('/var/lib/' ~ item.name ~ '-cert-watch.sha256') | quote }}
+fail() { echo "cert-watch: $*" >&2; exit 1; }
+for f in "$CERT" "$KEY"; do
+  [[ -s $f ]] || fail "$f is missing or empty"
+done
+# acme.sh writes the files one after the other: wait until key and certificate match.
+a=$(openssl x509 -in "$CERT" -noout -pubkey 2>/dev/null | sha256sum) || fail "$CERT is not a certificate"
+b=$(openssl pkey -in "$KEY" -pubout 2>/dev/null | sha256sum) || fail "$KEY is not a private key"
+[[ $a == "$b" ]] || fail "key and certificate do not match yet, will retry"
+now=$(cat "$CERT" "$KEY" | sha256sum | cut -d' ' -f1)
+if [[ -f $STATE && $(cat "$STATE") == "$now" ]]; then
+  echo unchanged
+  exit 0
+fi
+docker restart "$CONTAINER" >/dev/null
+echo "$now" > "$STATE"
+echo "restarted $CONTAINER"

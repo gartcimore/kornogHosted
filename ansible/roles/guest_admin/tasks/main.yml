@@ -1,0 +1,146 @@
+---
+- name: Check the settings
+  ansible.builtin.assert:
+    that:
+      - guest_admin_user != 'root'
+      - guest_admin_user is match('^[a-z_][a-z0-9_-]*$')
+      - guest_admin_root_login in ['no', 'prohibit-password']
+    quiet: true
+
+# Phase 1: admin user, keys, sudo. Root login is not touched.
+- name: Sudo
+  ansible.builtin.apt:
+    name: sudo
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Admin user (no password, key login only)
+  ansible.builtin.user:
+    name: "{{ guest_admin_user }}"
+    shell: /bin/bash
+    password: "*"
+    create_home: true
+
+- name: Read the keys to give to the admin user
+  ansible.builtin.slurp:
+    src: "{{ guest_admin_keys_from }}"
+  register: guest_admin_keys
+  failed_when: false
+
+- name: Stop when there is no key to install
+  ansible.builtin.assert:
+    that:
+      - guest_admin_keys.content is defined
+      - (guest_admin_keys.content | b64decode) is search('(ssh-|ecdsa-|sk-)')
+    fail_msg: "No public key in {{ guest_admin_keys_from }}. The admin user would be unreachable, nothing is changed after this point."
+    quiet: true
+  when: not ansible_check_mode
+
+- name: .ssh directory of the admin user
+  ansible.builtin.file:
+    path: "/home/{{ guest_admin_user }}/.ssh"
+    state: directory
+    owner: "{{ guest_admin_user }}"
+    group: "{{ guest_admin_user }}"
+    mode: "0700"
+
+- name: Keys of the admin user
+  ansible.builtin.copy:
+    content: "{{ guest_admin_keys.content | b64decode }}"
+    dest: "/home/{{ guest_admin_user }}/.ssh/authorized_keys"
+    owner: "{{ guest_admin_user }}"
+    group: "{{ guest_admin_user }}"
+    mode: "0600"
+  when: guest_admin_keys.content is defined
+
+# NOPASSWD: the admin user has no password (key login only), so a password prompt would
+# lock Ansible and the owner out of sudo. The key is the only factor, see the guide.
+- name: Passwordless sudo for the admin user (checked with visudo before it is installed)
+  ansible.builtin.copy:
+    content: "{{ guest_admin_user }} ALL=(ALL:ALL) NOPASSWD:ALL\n"
+    dest: "{{ guest_admin_sudoers_file }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+# Phase 2: sshd drop-in.
+- name: Phase 2, lock root and password login
+  when: guest_admin_lock_root | bool
+  block:
+    - name: Log in as the admin user from the controller and run sudo
+      ansible.builtin.command:
+        argv:
+          - ssh
+          - -o
+          - BatchMode=yes
+          - -o
+          - ConnectTimeout=10
+          - -o
+          - StrictHostKeyChecking=accept-new
+          - "{{ guest_admin_user }}@{{ ansible_host }}"
+          - sudo
+          - -n
+          - "true"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+      when: guest_admin_verify_login | bool
+
+    - name: The main sshd_config reads the drop-in directory
+      ansible.builtin.command: grep -Eq '^Include[[:space:]]+/etc/ssh/sshd_config.d/' /etc/ssh/sshd_config
+      changed_when: false
+      check_mode: false
+
+    - name: Write the sshd drop-in, test the whole configuration, undo on failure
+      block:
+        - name: Sshd drop-in
+          ansible.builtin.template:
+            src: sshd-guest-admin.conf.j2
+            dest: "{{ guest_admin_sshd_dropin }}"
+            owner: root
+            group: root
+            mode: "0644"
+            backup: true
+            validate: /usr/sbin/sshd -t -f %s
+          register: guest_admin_dropin
+          notify: Reload sshd
+
+        - name: Test the full sshd configuration
+          ansible.builtin.command: /usr/sbin/sshd -t
+          changed_when: false
+          check_mode: false
+      rescue:
+        - name: Restore the previous drop-in
+          ansible.builtin.copy:
+            src: "{{ guest_admin_dropin.backup_file }}"
+            dest: "{{ guest_admin_sshd_dropin }}"
+            remote_src: true
+            mode: "0644"
+          when: guest_admin_dropin.backup_file | default('') | length > 0
+
+        - name: Remove the new drop-in
+          ansible.builtin.file:
+            path: "{{ guest_admin_sshd_dropin }}"
+            state: absent
+          when: guest_admin_dropin.backup_file | default('') | length == 0
+
+        - name: Stop, sshd was left as it was
+          ansible.builtin.fail:
+            msg: The sshd configuration failed its test and the drop-in was undone. Nothing was reloaded.
+
+- name: Phase 1 only, remove the sshd drop-in
+  ansible.builtin.file:
+    path: "{{ guest_admin_sshd_dropin }}"
+    state: absent
+  when: not (guest_admin_lock_root | bool)
+  notify: Reload sshd
+
+- name: Apply the sshd change before the play goes on
+  ansible.builtin.meta: flush_handlers
+
+- name: The guest still answers
+  ansible.builtin.wait_for_connection:
+    timeout: 60

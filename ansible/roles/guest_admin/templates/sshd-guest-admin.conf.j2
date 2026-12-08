@@ -1,0 +1,5 @@
+# Managed by Ansible (role guest_admin). Remove this file and reload ssh to go back.
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin {{ guest_admin_root_login }}
+AllowUsers {{ guest_admin_user }}{{ ' root' if guest_admin_root_login != 'no' else '' }}

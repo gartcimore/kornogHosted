@@ -43,6 +43,11 @@ services at `https://<name>.kornoglab.fr:8553`.
 docker compose up -d
 ```
 
+> **Zigbee2MQTT moved** to the guest `zigbee` behind Traefik (`rproxy`), see
+> [`docs/zigbee2mqtt-migration.md`](../docs/zigbee2mqtt-migration.md). After that
+> cutover the `z2m` route below is dead and nginx-proxy has no other user, so it
+> is unused. The files stay until the owner removes them.
+
 ## Adding a new subdomain
 
 1. Add a UniFi Local DNS A record `<name>.kornoglab.fr → 192.168.0.54` (Ymir).

@@ -1,0 +1,20 @@
+---
+# Admin user on the LXC guests (docs/orisa-proxmox-setup.md, section 7i).
+guest_admin_user: gart
+# The keys of the admin user are copied from this file on the guest. pct create wrote the
+# keys of lxc_ssh_keys_file there, so the admin user gets the same keys as root had.
+guest_admin_keys_from: /root/.ssh/authorized_keys
+
+# Phase 2 switch. false: only the admin user and sudo are set up, sshd is untouched and any
+# drop-in written by an earlier phase 2 is removed (this is the rollback by Ansible).
+# true: write the sshd drop-in (no password login, no root login).
+guest_admin_lock_root: false
+# What PermitRootLogin gets in phase 2. "no" is the target. "prohibit-password" is an
+# explicit intermediate step: root can still log in with a key, and AllowUsers lists root.
+guest_admin_root_login: "no"
+# Phase 2 first logs in as the admin user from the controller and runs `sudo -n true`. If that
+# fails, nothing is locked. Set false only when the controller cannot reach the guest by ssh.
+guest_admin_verify_login: true
+
+guest_admin_sshd_dropin: /etc/ssh/sshd_config.d/10-guest-admin.conf
+guest_admin_sudoers_file: /etc/sudoers.d/90-guest-admin

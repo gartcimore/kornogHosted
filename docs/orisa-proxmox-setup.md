@@ -39,8 +39,9 @@ Configuration as code: the host settings, guest definitions, Docker and the `rpr
 
 1. Check the app integrations that use hostnames after the DNS move (Prowlarr apps, Bazarr, Seerr, download clients). Deferred Homarr integration edits and tile removal: see step 7 of the runbook in `arr-guest-plan.md`.
 2. Watch `df -h` and `sensors` on orisa for a few days (transcoding plus the *arr stack). Retire heimdall's stack for good after about a week: remove its stopped containers, then the data it still holds in `/docker/appdata` (the rollback copy, about 6 GB with Jellyfin).
-3. Build the `services` guest (valkey, zigbee2mqtt, ...) from the other `kornogHosted` stacks. PostgreSQL no longer goes there: it has its own guest `db` (next item).
+3. Zigbee2MQTT has its own small guest `zigbee` (VMID 124, section 7h), replacing the planned `services` guest for it. Other stacks (valkey, ...) are not scheduled. PostgreSQL has its own guest `db` (next item).
 3b. PostgreSQL `db` guest: applied. Left to do: Infisical's client address (see [section 7c](#7c-postgresql-service-db-guest--applied)).
+3c. Backup of Ymir to an external USB drive and of the Proxmox host config: plan written, nothing applied, see [ymir-backup.md](ymir-backup.md) (drive to buy, Hyper Backup task, host-config tar, YubiKey recovery).
 4. Authelia and access hardening (guest firewall, container names for integrations, login in front of the admin UIs): [auth-and-hardening-plan.md](auth-and-hardening-plan.md). Noted, not started.
 5. At the next reboot of orisa: check the boot alert in Discord and `journalctl -b -t nas-wait -t pve-wait-mounts -t boot-alert`. Set the BIOS "power on after AC loss".
 6. Pending: two-factor (step 2b), BIOS settings (SVM, IOMMU, power on after AC loss), restrict Ymir's `data` NFS export to orisa after heimdall is retired, drift check for guest definitions in Ansible.
@@ -276,7 +277,8 @@ Disk layout on a single 512 GB drive: `local` (ISOs, templates, backups) and `lo
 - [x] Backing up an **unprivileged** LXC to the NFS share failed with `tar: ...vzdump-lxc-121-....tmp: Cannot open: Permission denied`. vzdump runs `tar` as UID 100000 inside the user namespace and the temp folder it creates on the share belongs to root (the NFS rule has no root squash). Fix: `echo 'tmpdir: /var/tmp' >> /etc/vzdump.conf`, so the temp files stay on the local disk. Bind mounts (`/certs`) are excluded from backups, as expected.
 - [x] Restore tested (2026-11-16): `rproxy` archive (1.4 GiB read) restored as CT 199 from the node's `ymir-backup` > Backups tab, config matches the original. Nightly job runs at 02:00 on `ymir-backup`, all guests, retention keep-daily 7 / weekly 4 / monthly 3.
 - Restore procedure: restore to a spare VMID (e.g. `199`) with "Start after restore" unticked, because the copy has the same static IP as the original. Remove it afterwards.
-- [ ] Back up host config too: `/etc/pve` is in the cluster database (not in vzdump). Copy it with a cron job or `tar` to Ymir, plus `/etc/network/interfaces`, `/etc/fstab`, `/etc/ssh/sshd_config.d/`.
+- [ ] Back up host config too: `/etc/pve` is in the cluster database (not in vzdump). Copy it with a cron job or `tar` to Ymir, plus `/etc/network/interfaces`, `/etc/fstab`, `/etc/ssh/sshd_config.d/`. **Still open.** A design (nightly tar to `data/host-config` on Ymir, then picked up by the USB backup) is in [ymir-backup.md](ymir-backup.md) section 1.3. Not applied.
+- [ ] Ymir itself is backed up to an external USB drive kept away from the rack: plan and restore runbook in [ymir-backup.md](ymir-backup.md). Not applied, no restore tested.
 
 ---
 
@@ -721,6 +723,75 @@ Rollback: `sudo systemctl disable boot-alert.service && sudo rm /etc/systemd/sys
 ### Tested (local, fake `journalctl` and `curl`, no webhook contacted)
 Clean shutdown started by NUT, unclean shutdown, no previous boot in the journal, `curl` failing twice then succeeding (3 attempts), `curl` always failing (stops after the wait, exit 0), missing webhook file (no `curl` call, exit 0), `journalctl` missing (message still sent). The `journalctl` commands and the matching patterns were also run read-only on orisa against the 2026-11-24 shutdown (`Journal stopped`, `Reached target poweroff.target`, `power-fail shutdown` all match).
 ---
+## 7g. Certificate reload and the acme stack on Ymir
+
+- **rproxy:** Traefik reads `/certs/fullchain.pem` only at start; its file provider watches the dynamic config directory, not the files a `certFile` points to. The `compose_stack` role installs `rproxy-cert-watch.timer` (daily; a renewed certificate is valid for weeks, so a slow check is enough) that restarts the `traefik` container when `fullchain.pem` or `key.pem` changed. Apply: `ansible-playbook site.yml --limit orisa,rproxy --tags stacks -K`. Check: `systemctl list-timers rproxy-cert-watch.timer`, `journalctl -u rproxy-cert-watch`, `echo | openssl s_client -connect 192.168.0.21:443 -servername x.kornoglab.fr 2>/dev/null | openssl x509 -noout -enddate`.
+- **db:** already handled by `pg-tls-sync.timer` (daily 04:00, reloads PostgreSQL when the files differ). No change.
+- **acme on Ymir:** deployed with `ansible-playbook site.yml --limit nas --tags ymir` (role `ymir_stack`, see `ansible/README.md`, "Stacks on Ymir"). Redeploy with the same command after changing `acme/`.
+
+## 7h. Zigbee2MQTT (`zigbee` guest) — defined, not created
+
+Zigbee2MQTT moves off Ymir (Synology) into its own LXC guest: VMID 124, `192.168.0.24`, Debian 13, 1 core, 1 GB RAM, 256 MB swap, 4 GB disk, start order 2. It uses a **network** coordinator (SLZB-MR3, `192.168.0.10:6638`, `serial.port: tcp://...`), so there is no USB passthrough and no `lxc.idmap`. Nothing is mounted from Ymir.
+
+- **Code:** guest and stack in [`ansible/host_vars/zigbee.yml`](../ansible/host_vars/zigbee.yml), compose file in [`zigbee2mqtt/`](../zigbee2mqtt/), role `compose_stack` (stack in `/opt/zigbee2mqtt`, systemd unit `zigbee2mqtt`, data in `/opt/zigbee2mqtt/data`).
+- **Secrets:** the MQTT login and the Zigbee network identity (`network_key`, `pan_id`, `ext_pan_id`) are in `zigbee2mqtt/secret.yaml` (git-secret, only `secret.yaml.secret` is committed). Zigbee2MQTT reads them through `!secret` in `configuration.yaml`. The key must be the one of the existing network, or every device has to be re-paired.
+- **configuration.yaml** is not managed after the first install: Zigbee2MQTT rewrites it (friendly names, groups). A base file is installed only when none exists. The live file is saved by the nightly vzdump (`--all` includes the new guest).
+- **MQTT:** broker is Mosquitto on Home Assistant (`192.168.0.30:1883`). It needs a user for Zigbee2MQTT with read/write on `zigbee2mqtt/#` and `homeassistant/#`; Mosquitto must listen on the LAN. Home Assistant's MQTT integration needs no change while the broker, the `base_topic` and the discovery prefix stay the same.
+- **Route:** `rproxy/traefik/pending/routes-z2m.yml` is not loaded until the cutover moves it to `dynamic/`. After the cutover, `nginx-proxy` serves nothing else and is unused (its files stay in the repo).
+- **Only one instance** may talk to the coordinator at a time. The role is applied with `-e compose_stack_autostart=false` first.
+
+Steps, rollback and checks: [zigbee2mqtt-migration.md](zigbee2mqtt-migration.md).
+## 7i. SSH on the LXC guests: `gart` admin user, no root and no password login (role `guest_admin`) — defined, not applied
+### Decisions and why
+- Today the guests accept root by key (`lxc_ssh_keys_file`, `pct create --ssh-public-keys`) and Ansible connects as root. The role (tag `access`, play "Guest admin user, sudo and SSH hardening" in `site.yml`, applied to every guest) creates `gart` with the same keys, installs `sudo`, and in phase 2 locks root and password login. The Proxmox host is out of scope: it already has key-only SSH and `PermitRootLogin no` (section 3).
+- **`NOPASSWD` sudo for `gart` (accepted by the owner).** The guests have no user password, `gart` has a locked password (`*`) and logs in by key only, so password sudo could never succeed. Trade-off: whoever holds a key in `gart`'s `authorized_keys` (or a session of `gart`) is root on the guest without a second factor. The gain over root login is the audit trail (`sudo` lines in the journal) and the end of root and password logins. Root stays reachable from orisa without any SSH: `pct exec <vmid> -- bash` (and `pct enter`).
+- The sudoers drop-in `/etc/sudoers.d/90-guest-admin` is installed through `visudo -cf`: a bad file is rejected and the old one is kept. Keys are copied from `/root/.ssh/authorized_keys` on the guest (written by `pct create`). The role stops if that file has no key.
+- Phase 2 writes `/etc/ssh/sshd_config.d/10-guest-admin.conf`: `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin no`, `AllowUsers gart`. Before it, the role logs in as `gart` from the controller and runs `sudo -n true` (nothing is locked if that fails), checks that `sshd_config` includes the drop-in directory, then tests the file and the full configuration (`sshd -t`). On a failed test the previous drop-in is restored (or the new one removed) and nothing is reloaded. sshd is reloaded, never restarted, so open sessions stay up. `guest_admin_root_login: prohibit-password` is a documented intermediate step (root by key still allowed, `AllowUsers gart root`).
+- Switch variables (`ansible/group_vars/guests.yml`): `guest_connect_user` (`root` today, then `gart`: the inventory sets `ansible_user` and `ansible_become` from it) and `guest_admin_lock_root` (phase 2). Nothing flips silently.
+- Roles on guests checked: `docker_host`, `compose_stack` (including the `cert_watch` timer files) and `postgres_server` only write root-owned files and run commands as root, which `become` provides. `postgres_server` used `su` because the guest had no sudo; it now uses sudo (installed by this role, which runs before it). `lxc_guest`, `disk_alert` and `boot_alert` run on orisa and are unchanged. Tasks delegated to the controller already set `become: false`.
+### Phase 1: create `gart` and sudo (root login unchanged)
+```bash
+cd ansible
+ansible-playbook site.yml --check --diff --limit rproxy,jellyfin,arr,db,zigbee --tags access
+ansible-playbook site.yml --limit rproxy,jellyfin,arr,db,zigbee --tags access
+# per guest, from pachimari, in a NEW terminal (192.168.0.21 rproxy, .22 jellyfin, .23 arr, .26 db, .24 zigbee)
+ssh gart@192.168.0.21 'id; sudo -n true && echo sudo-ok'
+```
+`--check` stops early on a guest that has no `sudo` yet (the later tasks need it); the real run is safe. Every guest must print `sudo-ok`. Then set `guest_connect_user: gart` in `group_vars/guests.yml`, and check that a normal run works: `ansible-playbook site.yml --check --diff --limit rproxy,jellyfin,arr,db,zigbee`.
+### Phase 2: lock root and password login
+```bash
+# set guest_admin_lock_root: true in group_vars/guests.yml (or pass -e), then
+ansible-playbook site.yml --check --diff --limit rproxy,jellyfin,arr,db,zigbee --tags access
+ansible-playbook site.yml --limit rproxy --tags access      # one guest first
+ssh gart@192.168.0.21 'sudo -n true && echo sudo-ok'
+ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no gart@192.168.0.21   # must be refused
+ssh root@192.168.0.21 true                                                              # must be refused
+ansible-playbook site.yml --limit jellyfin,arr,db,zigbee --tags access
+```
+Keep an existing SSH session open to the guest while running phase 2.
+### Rollback (works without SSH, from orisa as gart/root)
+```bash
+# host: remove the sshd drop-in on guest 121 (use 122, 123, 126, 124 for the others), root and password login come back
+sudo pct exec 121 -- rm -f /etc/ssh/sshd_config.d/10-guest-admin.conf
+sudo pct exec 121 -- sshd -t
+sudo pct exec 121 -- systemctl reload ssh
+# remove gart and sudo completely (optional)
+sudo pct exec 121 -- rm -f /etc/sudoers.d/90-guest-admin
+sudo pct exec 121 -- userdel -r gart
+```
+Then set `guest_admin_lock_root: false` and `guest_connect_user: root` in `group_vars/guests.yml` (a run with `lock_root: false` also removes the drop-in by itself). Do the drop-in step first: it is the only one that can lock someone out.
+### New or rebuilt guest
+`lxc_guest` still creates the guest with root and the keys (it runs on orisa as root, unchanged). `gart` does not exist yet, so run the access play as root once, then the normal run:
+```bash
+ansible-playbook site.yml --limit orisa,<name> --tags lxc
+ansible-playbook site.yml --limit <name> --tags access -e guest_connect_user=root -e guest_admin_lock_root=false
+ansible-playbook site.yml --limit <name>
+```
+After a rebuild the host key changes: `ssh-keygen -R <ip>`.
+### Tested and not tested
+Tested locally (no container runtime was usable in the review sandbox): the sshd drop-in rendered for `no`, `prohibit-password` and an invalid value, checked with `sshd -t` (the invalid value is rejected), and the sudoers line checked with `visudo -cf` (a malformed line is rejected). `ansible-playbook --syntax-check` and `ansible-lint` pass. Not run: the role itself against a Debian 13 guest (user creation with a locked password and key login, the rescue path), the real guests, and phase 2. Test it first on a throwaway guest, or on `zigbee`, which holds no data yet.
+
+---
 ## 8. Guests for the `parr` stack
 
 ### Layout: one guest per service or grouped?
@@ -740,7 +811,8 @@ Why B: the *arr apps, qBittorrent and Seerr talk to each other by container name
 | `rproxy` | Debian LXC, 1 core, 512 MB | Traefik only, with the wildcard cert | Single entry point, stable IP, rarely changes. Other guests can be rebuilt without touching TLS. |
 | `jellyfin` | Debian LXC | Jellyfin only, iGPU passthrough | The only service needing `/dev/dri`. Heavy CPU/RAM use during transcodes, so it gets its own limits. Users see it most, so keeping it independent of the *arr churn helps. |
 | `arr` | Debian LXC | Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, qBittorrent + gluetun, Seerr, Homarr, Calibre-web | Tightly coupled apps, one compose file, one `/data` mount (hardlinks need a single filesystem). gluetun needs `/dev/net/tun`. |
-| `services` | Debian LXC or VM | Stack from `kornogHosted` (valkey, zigbee2mqtt, speedtest, it-tools, infisical, ...; postgres moved to its own guest `db`, section 7c) | Different lifecycle from media. |
+| `zigbee` | Debian LXC, 1 core, 1 GB | Zigbee2MQTT only (section 7h). Replaces zigbee2mqtt on Ymir | Network coordinator, no passthrough; a restart of Zigbee2MQTT must not depend on the media or `arr` guests. |
+| `services` (not planned any more) | Debian LXC or VM | Was: valkey, speedtest, it-tools, infisical, ...; postgres moved to `db` (7c), zigbee2mqtt to `zigbee` (7h) | Build it only if one of the remaining stacks needs a home. |
 | `core-keeper` (later) | VM or LXC | Game server | Cannot starve the media stack. |
 
 If you later want finer isolation, split out qBittorrent + gluetun first (VPN failures stay contained), then Seerr. Option C for everything is possible but not worth it unless you want per-app restore points badly.
@@ -969,7 +1041,8 @@ Rollback: change the A records back to `192.168.0.20` and restart the stack on h
 - [ ] DHCP reservation, DNS record `orisa.kornoglab.fr`, valid certificate
 - [ ] NFS backup storage, nightly job, one restore tested
 - [ ] Notifications working (send a test)
-- [ ] Host config backed up
+- [ ] Host config backed up (open, design in [ymir-backup.md](ymir-backup.md) section 1.3)
+- [ ] Ymir backed up to the external USB drive, one restore tested ([ymir-backup.md](ymir-backup.md), plan only)
 - [ ] `nut_client` applied: `nut-monitor` running, UPS login accepted, test alert received in Discord, BIOS power-on after AC loss set
 - [ ] `db` guest applied (section 7c): record `db.kornoglab.fr`, TLS login from an allowed host, first dump on Ymir, restore tested, failure alert tested
 - [ ] `rproxy`, `jellyfin`, `arr` guests with fixed IPs; iGPU, tun and NFS working; Traefik file routes in place; Jellyfin hardware transcoding confirmed in the playback log

@@ -1,0 +1,28 @@
+---
+- name: Check the stack list and the secret files before touching Ymir
+  ansible.builtin.include_tasks: precheck.yml
+
+- name: Working directory on the controller for rendered files
+  ansible.builtin.tempfile:
+    state: directory
+    prefix: ymir_stack.
+  check_mode: false
+  changed_when: false
+  register: ymir_stack_work
+
+- name: Deploy the stacks
+  block:
+    - name: Stack
+      ansible.builtin.include_tasks: stack.yml
+      loop: "{{ ymir_stack_stacks }}"
+      loop_control:
+        loop_var: stack
+        label: "{{ stack.name }}"
+  always:
+    # Rendered .env files and copies of secrets must not stay behind.
+    - name: Remove the working directory
+      ansible.builtin.file:
+        path: "{{ ymir_stack_work.path }}"
+        state: absent
+      check_mode: false
+      changed_when: false

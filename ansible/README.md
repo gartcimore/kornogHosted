@@ -15,10 +15,13 @@ Rebuilds the configuration described in [`docs/orisa-proxmox-setup.md`](../docs/
 | `roles/postfix_relay` | Postfix on orisa for email notifications: direct delivery on port 25 to an OVH redirection address (default mode `direct`, no secret), IPv4 only, bounces to a log-only sink so they never loop back to root, a Discord queue alert (timer), and optionally (`-e postfix_relay_manage_matchers=true`) the matchers `default-matcher` (Discord, everything) and `email` (all types, never `system-mail` or severity `unknown`). Optional fallback `postfix_relay_mode: relay` (authenticated SMTP, OVH or Gmail profile, login from `postfix/relay.env`). Off until `postfix_relay_enabled: true`. Tag `postfix`. Applied 2026-11-21 (guide section 7d) |
 | `roles/disk_alert` | One timer on orisa (every 15 min) that posts to Discord when the host root filesystem, the LVM-thin pool (data or metadata) or the root filesystem of a guest (`pct exec <vmid> -- df`, every guest in the inventory) is 85% used or more. Repeats at most every 24 h, posts a recovery message. Reads `/etc/nut/discord.env` (installed by `nut_client`), never fails the unit. Tag `diskalert`. Guide section 7e |
 | `roles/boot_alert` | Oneshot unit that posts "orisa started at ..., previous shutdown clean/not clean ..." to Discord at each boot. Reads `/etc/nut/discord.env`, never fails the boot. Tag `bootalert`. Guide section 7f |
+| `roles/guest_admin` | On every guest: user `gart` with the keys root has, `sudo` (NOPASSWD), and in phase 2 an sshd drop-in (no root, no password login, `AllowUsers gart`) with `sshd -t` and visudo checks and a lockout guard. Switches in `group_vars/guests.yml`: `guest_connect_user` (root, then gart + sudo) and `guest_admin_lock_root`. Tag `access`. Guide section 7i (two-phase rollout, rollback) |
 | `roles/lxc_guest` | Downloads the template, creates and starts each guest |
 | `roles/postgres_server` | Native PostgreSQL 17 for the `db` guest: roles and databases per service, TLS with the wildcard certificate (kept fresh by a timer), `pg_hba` per client address, nightly dumps to Ymir with a failure alert, a Discord warning when the certificate has fewer than `postgres_server_cert_warn_days` (14) days left, guest time zone `postgres_server_timezone` (Europe/Paris). Tag `postgres`. Needs `postgres/db-passwords.env` and `nut/discord.env`. Applied 2026-11-18 (guide section 7c) |
 | `roles/docker_host` | Time zone, Docker CE and compose plugin |
-| `roles/compose_stack` | Copies `rproxy/` (and other stacks) to `/opt/<name>` and runs `docker compose up -d` |
+| `roles/compose_stack` | Copies `rproxy/` (and other stacks) to `/opt/<name>` and runs `docker compose up -d`. A stack with `cert_watch` also gets a timer (daily) that restarts its container when the certificate files change (`rproxy`: Traefik). Tag `stacks` |
+| `host_vars/zigbee.yml` | Guest `zigbee` (VMID 124): Zigbee2MQTT only, via `compose_stack` (stack with `dirs` and `files`, no `src`, because of `secret.yaml`; `force: false` keeps a migrated `configuration.yaml`). Created and deployed by `--limit orisa,zigbee`, see [`docs/zigbee2mqtt-migration.md`](../docs/zigbee2mqtt-migration.md) |
+| `roles/ymir_stack` | Deploys compose stacks to Ymir (Synology DSM) over plain SSH from the controller. Group `nas`, host `ymir`, tag `ymir` (never part of a normal run). Today: `acme`. See "Stacks on Ymir" below |
 
 ## Set up the controller (once)
 
@@ -54,12 +57,47 @@ The `nut_client` role needs the Discord webhook URL, which is a secret. It lives
 The `postgres_server` role reads one password per service from `postgres/db-passwords.env` on the controller (lines `PG_PASSWORD_<NAME>=...`). Create it with `postgres/make-secrets.sh [service ...]` (random, 64 alphanumeric characters, mode 600, never displayed, existing keys are kept). The plain file is gitignored: `git secret add postgres/db-passwords.env && git secret hide`, commit the `.secret` file. `postgres/copy-password.sh <service>` puts one password in the clipboard without showing it. The role stops with a message if the file or a service's key is missing. Guide: `docs/orisa-proxmox-setup.md`, section 7c.
 ## Mail relay login (`postfix/relay.env`, optional relay mode only)
 The default mode `direct` of `postfix_relay` needs no secret. Only the optional fallback `postfix_relay_mode: relay` reads `postfix/relay.env` on the controller (lines `RELAY_USER=<full mailbox address>` and `RELAY_PASSWORD=...`, template `postfix/relay.env.sample`). Create it with `postfix/set-relay-secret.sh`: it asks for both values without echo, writes the file with mode 600 and prints the git-secret commands. The plain file is gitignored: `git secret add postfix/relay.env && git secret hide`, commit the `.secret` file. In relay mode a real run stops with a message if the file is missing or incomplete; a dry run prints a warning, skips the SASL and sender files, and shows the other changes. On orisa the login is in `/etc/postfix/sasl_passwd` and its `.db` (`root:root 0600`). Task output never shows it. Guide: `docs/orisa-proxmox-setup.md`, section 7d.
+## Stacks on Ymir (`--tags ymir`)
+
+The `ymir_stack` role replaces copying files by hand and creating a project in Container Manager. For each entry of `ymir_stack_stacks` in `host_vars/ymir.yml` it creates `/volume1/docker/<name>`, copies the compose file and helper files, renders `.env` from the `env` mapping, copies the secret files with mode 0600, and runs `docker compose up -d` (with `--force-recreate` when any file changed, since compose does not notice changes in bind-mounted files such as `entrypoint.sh`).
+
+It is opt-in (tag `never` on the play): a normal `site.yml` run does not touch Ymir.
+
+**How it works, and the trade-off.** The play uses a local connection. Every remote step is one `ssh` call from the controller (checksum with `sha256sum`, `cat > file.new && chmod && mv`, `docker compose`), so DSM needs no Python and no Ansible module. Ansible's own `copy`, `file` and `docker_compose_v2` modules need Python on the target, which DSM does not reliably have and which a DSM update can remove. The cost: no module diff output and no `--diff` of file contents; change detection is a SHA-256 comparison. `--check` is supported: it reads checksums (read-only ssh calls), prints which files would be copied, and creates and starts nothing. A first dry run on a new stack reports every file as different because the directory does not exist yet.
+
+Settings (defaults in `roles/ymir_stack/defaults/main.yml`): `ymir_stack_ssh_user` / `ymir_stack_ssh_host`, `ymir_stack_root` (`/volume1/docker`), `ymir_stack_docker` (`/usr/local/bin/docker`), `ymir_stack_compose` (`<docker> compose`; set to `/usr/local/bin/docker-compose` if DSM has no compose plugin), `ymir_stack_sudo` (`sudo -n`; set `""` when the user is in the `docker` group), `ymir_stack_autostart` (false: copy only).
+
+Requirements on Ymir: SSH enabled (Control Panel > Terminal & SNMP), the key of the controller in `~/.ssh/authorized_keys` of the user, and that user allowed to run docker (a DSM administrator with passwordless sudo, or in the `docker` group).
+
+### Secret files (`acme/acme.secrets.env`)
+
+Same convention as `arr/.env` and `nut/discord.env`: the plain file is gitignored (`acme/.gitignore`) and only `acme/acme.secrets.env.secret` is committed. One-time step for the owner, from the repo root:
+
+```bash
+git secret add acme/acme.secrets.env
+git secret hide
+git add .gitsecret/paths/mapping.cfg acme/acme.secrets.env.secret
+git commit -m "acme: add the encrypted secrets file"
+```
+
+On a new checkout, `git secret reveal` restores the plain file. The role stops with a message if it is missing. Fill the file from `acme/acme.secrets.env.sample` first (OVH keys and the DSM administrator login, upper-case `SYNO_*` names).
+
+### Deploy and redeploy acme
+
+```bash
+cd ansible
+ansible-playbook site.yml --limit nas --tags ymir --check   # look first
+ansible-playbook site.yml --limit nas --tags ymir           # deploy / redeploy
+```
+
+Change `acme/` or `host_vars/ymir.yml`, run the same command again. Then `docker logs acme-kornoglab` on Ymir (or Container Manager > Container > Log) and look for the `OK:` / `WARNING:` certificate line. Details of the DSM deploy: [`acme/README.md`](../acme/README.md). Adding a stack: add an entry with `name`, `src`, `files`, `env`, `secret_files`.
+
 ## Adding a guest
 
 1. Pick an address and VMID (convention: VMID is `1` + last octet) and record it in `docs/ip-inventory.md`.
 2. Add the host under `guests:` in `inventory/hosts.yml`.
 3. Create `host_vars/<name>.yml` from `host_vars/rproxy.yml`.
-4. `ansible-playbook site.yml -K --limit orisa,<name>`
+4. `ansible-playbook site.yml -K --limit orisa,<name>`, then the access play as root for the new guest (`--limit <name> --tags access -e guest_connect_user=root`, guide section 7i), then a normal run.
 5. A guest with native services and no Docker (like `db`): also add it under `native_guests:` in the inventory and give it its own play or role in `site.yml`. Docker and compose stacks run only on `guests:!native_guests`.
 
 ## Limits (read before relying on it)
