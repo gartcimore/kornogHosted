@@ -11,3 +11,6 @@ postgres/db-passwords.env
 postfix/relay.env
 # Plaintext Zigbee2MQTT secrets (MQTT login, network key; guest zigbee); commit zigbee2mqtt/secret.yaml.secret only.
 zigbee2mqtt/secret.yaml
+# Plaintext stack secrets anywhere in the repo (acme, speedtest, core-keeper, librespeed, ...).
+# The .sample templates and the git-secret .secret copies do not match and stay tracked.
+*.secrets.env
