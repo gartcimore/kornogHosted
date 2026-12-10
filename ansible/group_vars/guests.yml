@@ -5,7 +5,8 @@
 #   guest_connect_user: gart   Ansible connects as gart and uses sudo. Set it after phase 1
 #                              is verified by hand. A rebuilt guest needs one run with
 #                              `-e guest_connect_user=root --tags access --limit <guest>` first.
-guest_connect_user: root
+guest_connect_user: gart
+# Applied to rproxy, jellyfin, arr and db on 2026-12-10 (gart + sudo, root and password login off).
 # Phase 2: disables root and password login on the guests. Only after guest_connect_user is gart
 # and `ssh gart@<ip>` + `sudo -n true` worked for every guest.
-guest_admin_lock_root: false
+guest_admin_lock_root: true

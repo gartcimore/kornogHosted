@@ -1,10 +1,4 @@
 ---
-# SSH hardening (role guest_admin, guide 7i) applied on 2026-12-10: Ansible connects as gart
-# with sudo, root and password login are off. Overrides group_vars/guests.yml until every
-# guest is switched.
-guest_connect_user: gart
-guest_admin_lock_root: true
-
 # Guest definition, read by the lxc_guest role on orisa. It is applied only
 # when the guest is created. Changing it later does not modify a running guest.
 # Plan and rationale: docs/arr-guest-plan.md
