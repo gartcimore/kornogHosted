@@ -4,6 +4,7 @@
 # service is often not running. A plain reload then fails. try-reload-or-restart reloads a
 # running service and does nothing otherwise: the next connection starts sshd with the new
 # configuration anyway.
-- name: Reload sshd
+# The systemd module has no "try" variant, hence the command.
+- name: Reload sshd  # noqa: command-instead-of-module
   ansible.builtin.command: systemctl try-reload-or-restart ssh.service
   changed_when: true
