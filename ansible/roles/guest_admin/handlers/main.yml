@@ -1,10 +1,16 @@
 ---
-# Reload, never restart: running sessions stay up. Debian names the unit `ssh`.
-# Debian 13 guests start ssh.service through ssh.socket on the first connection, so the
-# service is often not running. A plain reload then fails. try-reload-or-restart reloads a
-# running service and does nothing otherwise: the next connection starts sshd with the new
-# configuration anyway.
-# The systemd module has no "try" variant, hence the command.
-- name: Reload sshd  # noqa: command-instead-of-module
-  ansible.builtin.command: systemctl try-reload-or-restart ssh.service
+# Apply a changed sshd configuration without dropping running sessions.
+# Debian 13 guests run ssh.service behind ssh.socket (Accept=no): the socket owns port 22
+# and hands it to sshd. A reload (SIGHUP) makes sshd re-execute and bind port 22 itself,
+# which fails ("Cannot bind any address") because the socket holds it. So with the socket
+# active, restart the service: KillMode=process keeps the open sessions, and the socket keeps
+# the port open during the restart. Without the socket, a plain reload is the safe way.
+- name: Reload sshd
+  ansible.builtin.shell: |
+    set -e
+    if systemctl is-active --quiet ssh.socket; then
+      systemctl restart ssh.service
+    else
+      systemctl reload ssh.service
+    fi
   changed_when: true
