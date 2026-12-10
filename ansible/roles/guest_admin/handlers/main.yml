@@ -1,6 +1,9 @@
 ---
 # Reload, never restart: running sessions stay up. Debian names the unit `ssh`.
+# Debian 13 guests start ssh.service through ssh.socket on the first connection, so the
+# service is often not running. A plain reload then fails. try-reload-or-restart reloads a
+# running service and does nothing otherwise: the next connection starts sshd with the new
+# configuration anyway.
 - name: Reload sshd
-  ansible.builtin.service:
-    name: ssh
-    state: reloaded
+  ansible.builtin.command: systemctl try-reload-or-restart ssh.service
+  changed_when: true
