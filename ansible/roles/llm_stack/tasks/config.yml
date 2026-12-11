@@ -1,0 +1,92 @@
+---
+- name: Stack directory
+  ansible.builtin.file:
+    path: "{{ llm_stack_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Data directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group | default(item.owner) }}"
+    mode: "0755"
+  loop:
+    - { path: "{{ llm_stack_data_dir }}", owner: root }
+    - { path: "{{ llm_stack_data_dir }}/ollama", owner: root }
+    - { path: "{{ llm_stack_data_dir }}/open-webui", owner: root }
+    - { path: "{{ llm_stack_data_dir }}/models", owner: "{{ llm_stack_user }}" }
+    - { path: /var/lib/llm, owner: "{{ llm_stack_user }}" }
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Generate the Open WebUI secret key (once, never committed)
+  ansible.builtin.shell: |
+    umask 077
+    printf 'WEBUI_SECRET_KEY=%s\n' "$(python3 -c 'import secrets; print(secrets.token_hex(32))')" \
+      > "{{ llm_stack_dir }}/llm.secrets.env"
+  args:
+    executable: /bin/bash
+    creates: "{{ llm_stack_dir }}/llm.secrets.env"
+
+- name: Secret file permissions
+  ansible.builtin.file:
+    path: "{{ llm_stack_dir }}/llm.secrets.env"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ llm_stack_compose_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Validate the compose file
+  ansible.builtin.command: docker compose -f {{ llm_stack_compose_file }} config --quiet
+  changed_when: false
+  check_mode: false
+
+- name: Install the llm-switch command
+  ansible.builtin.copy:
+    src: llm-switch
+    dest: /usr/local/bin/llm-switch
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the llm-bench command
+  ansible.builtin.copy:
+    src: bench.py
+    dest: /usr/local/bin/llm-bench
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the llm-idle-toggle command
+  ansible.builtin.template:
+    src: llm-idle-toggle.j2
+    dest: /usr/local/bin/llm-idle-toggle
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the systemd service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - llm-idle-toggle.service
+    - llm-idle-toggle.timer
+  notify: Reload systemd
+
+- name: Make systemd see the new units before they are used
+  ansible.builtin.meta: flush_handlers

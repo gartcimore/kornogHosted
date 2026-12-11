@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Pick which backend the stack runs.
+#
+#   llm-switch qwen            run Ollama + Qwen3 8B, only while the desktop is idle
+#   llm-switch inkling         run llama.cpp + Inkling-2-Mini, only while idle
+#   llm-switch qwen --now      same, but start immediately even if you are at the desktop
+#   llm-switch inkling --now
+#   llm-switch off             stop everything
+#   llm-switch status
+#
+# Reload the Open WebUI page after a switch so the model list is refreshed.
+set -euo pipefail
+
+STATE_DIR=/var/lib/llm
+STATE_FILE="$STATE_DIR/selected"
+TOGGLE="${LLM_TOGGLE:-/usr/local/bin/llm-idle-toggle}"
+
+mkdir -p "$STATE_DIR"
+
+usage() {
+  sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+  exit 1
+}
+
+case "${1:-status}" in
+  qwen|inkling)
+    if [ "${2:-}" = "--now" ]; then
+      echo "force-$1" > "$STATE_FILE"
+    elif [ -z "${2:-}" ]; then
+      echo "$1" > "$STATE_FILE"
+    else
+      usage
+    fi
+    "$TOGGLE"
+    echo "selected: $(cat "$STATE_FILE")"
+    ;;
+  off)
+    echo off > "$STATE_FILE"
+    "$TOGGLE"
+    echo "selected: off"
+    ;;
+  status)
+    echo "selected: $(cat "$STATE_FILE" 2>/dev/null || echo off)"
+    docker ps --filter name=ollama --filter name=llama --filter name=open-webui \
+      --format 'table {{.Names}}\t{{.Status}}'
+    if command -v nvidia-smi >/dev/null; then
+      nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader
+    fi
+    ;;
+  *)
+    usage
+    ;;
+esac

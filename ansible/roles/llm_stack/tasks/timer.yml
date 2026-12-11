@@ -1,0 +1,6 @@
+---
+- name: Idle timer
+  ansible.builtin.systemd:
+    name: llm-idle-toggle.timer
+    enabled: "{{ llm_stack_enable_idle_timer | bool }}"
+    state: "{{ 'started' if (llm_stack_enable_idle_timer | bool) else 'stopped' }}"

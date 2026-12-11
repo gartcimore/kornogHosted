@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Start/stop the local LLM stack depending on desktop idle state
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=LLM_USER={{ llm_stack_user }}
+Environment=LLM_COMPOSE={{ llm_stack_compose_file }}
+ExecStart=/usr/local/bin/llm-idle-toggle

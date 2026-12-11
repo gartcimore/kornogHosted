@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Brings the LLM stack to the wanted state. Run every 30 s by llm-idle-toggle.timer,
+# and once by llm-switch.
+#
+# State file /var/lib/llm/selected holds one of:
+#   off                  everything stopped
+#   qwen | inkling       run that backend only while the desktop session is idle
+#   force-qwen | force-inkling
+#                        run that backend regardless of idle (used for benchmarks)
+set -euo pipefail
+
+# Defaults rendered by Ansible; the systemd unit also sets LLM_USER / LLM_COMPOSE.
+DEFAULT_USER='{{ llm_stack_user }}'
+DEFAULT_COMPOSE='{{ llm_stack_compose_file }}'
+USER_NAME="${LLM_USER:-$DEFAULT_USER}"
+COMPOSE_FILE="${LLM_COMPOSE:-$DEFAULT_COMPOSE}"
+STATE_DIR=/var/lib/llm
+STATE_FILE="$STATE_DIR/selected"
+
+mkdir -p "$STATE_DIR"
+exec 9>"$STATE_DIR/lock"
+flock -n 9 || exit 0                       # another run is in progress
+
+selected=$(cat "$STATE_FILE" 2>/dev/null || echo off)
+force=0
+case "$selected" in
+  force-*) force=1; selected=${selected#force-} ;;
+esac
+
+# Run docker compose quietly, show its output only on failure (this runs every 30 s).
+dc() {
+  local out
+  if ! out=$(docker compose -f "$COMPOSE_FILE" "$@" 2>&1); then
+    echo "$out" >&2
+    return 1
+  fi
+}
+
+is_idle() {
+  local sid idle
+  sid=$(loginctl list-sessions --no-legend | awk -v u="$USER_NAME" '$3==u {print $1; exit}')
+  if [ -z "$sid" ]; then
+    return 0                               # no session at all counts as idle
+  fi
+  idle=$(loginctl show-session "$sid" -p IdleHint --value)
+  [ "$idle" = "yes" ]
+}
+
+case "$selected" in
+  qwen)    want=ollama; other=llama ;;
+  inkling) want=llama;  other=ollama ;;
+  *)       dc stop ollama llama open-webui; exit 0 ;;
+esac
+
+if [ "$force" = 1 ] || is_idle; then
+  dc stop "$other"                         # free the VRAM before starting the other one
+  dc up -d "$want" open-webui
+else
+  dc stop ollama llama open-webui
+fi

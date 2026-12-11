@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Check desktop idle state for the local LLM stack
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec={{ llm_stack_timer_interval }}
+
+[Install]
+WantedBy=timers.target

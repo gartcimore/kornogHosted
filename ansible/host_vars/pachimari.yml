@@ -1,0 +1,18 @@
+---
+# Pachimari (192.168.0.33): desktop, gaming PC (RTX 2060, 6 GB) and Ansible
+# controller. Applied only with `--limit pachimari --tags llm -K`.
+# Guide: docs/llm-setup.md. All settings and their defaults:
+# roles/llm_stack/defaults/main.yml.
+
+# Bind Open WebUI to the LAN address only (Traefik on rproxy reaches it there).
+llm_stack_webui_bind: 192.168.0.33
+
+# Pin these once the stack works (llama.cpp needs build b12611 or newer).
+# llm_stack_ollama_image: ollama/ollama:<version>
+# llm_stack_llama_image: ghcr.io/ggml-org/llama.cpp:server-cuda-b<build>
+# llm_stack_webui_image: ghcr.io/open-webui/open-webui:<version>
+
+# Inkling-2-Mini: which build, and how many layers keep their experts in RAM
+# (24 = all; lower it to use the VRAM that is left, see the guide).
+# llm_stack_inkling_gguf: Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf
+# llm_stack_inkling_n_cpu_moe: 24

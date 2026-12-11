@@ -1,0 +1,23 @@
+---
+- name: Check the role variables
+  ansible.builtin.assert:
+    that:
+      - llm_stack_user | length > 0
+      - llm_stack_inkling_n_cpu_moe | int >= 0
+    fail_msg: "Set llm_stack_user (the desktop user), e.g. -e llm_stack_user=gart"
+
+- name: Prerequisites (driver, Docker, NVIDIA container toolkit)
+  ansible.builtin.import_tasks: prereq.yml
+  tags: [llm_prereq]
+
+- name: Configuration (directories, compose file, scripts, units)
+  ansible.builtin.import_tasks: config.yml
+  tags: [llm_config]
+
+- name: Models
+  ansible.builtin.import_tasks: models.yml
+  tags: [llm_models]
+
+- name: Idle timer
+  ansible.builtin.import_tasks: timer.yml
+  tags: [llm_timer]

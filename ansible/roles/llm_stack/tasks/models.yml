@@ -1,0 +1,77 @@
+---
+- name: Inkling GGUF
+  when: llm_stack_download_inkling | bool
+  block:
+    - name: Download the GGUF (resumable, skipped when the file exists)
+      ansible.builtin.shell: |
+        set -o pipefail
+        curl -fL -C - --retry 5 --retry-delay 5 -o "{{ llm_stack_inkling_path }}.part" "{{ llm_stack_inkling_url }}" \
+          && mv "{{ llm_stack_inkling_path }}.part" "{{ llm_stack_inkling_path }}"
+      args:
+        executable: /bin/bash
+        creates: "{{ llm_stack_inkling_path }}"
+      async: 14400
+      poll: 30
+
+    - name: Look at the downloaded file
+      ansible.builtin.stat:
+        path: "{{ llm_stack_inkling_path }}"
+      register: llm_stack_gguf
+
+    - name: Sanity check on the file size
+      ansible.builtin.assert:
+        that:
+          - llm_stack_gguf.stat.exists
+          - llm_stack_gguf.stat.size > 1000000000
+        fail_msg: "{{ llm_stack_inkling_path }} is missing or far too small. Delete it and re-run."
+      when: not ansible_check_mode
+
+    - name: Hand the file to the desktop user
+      ansible.builtin.file:
+        path: "{{ llm_stack_inkling_path }}"
+        owner: "{{ llm_stack_user }}"
+        mode: "0644"
+      when: not ansible_check_mode
+
+- name: Qwen model in Ollama
+  when: llm_stack_pull_qwen | bool
+  block:
+    - name: Pause the idle timer so it does not stop Ollama mid-download
+      ansible.builtin.systemd:
+        name: llm-idle-toggle.timer
+        state: stopped
+      register: llm_stack_timer_pause
+      failed_when:
+        - llm_stack_timer_pause is failed
+        - "'Could not find' not in (llm_stack_timer_pause.msg | default(''))"   # first run: no unit yet
+
+    - name: Start Ollama
+      ansible.builtin.command: docker compose -f {{ llm_stack_compose_file }} up -d ollama
+      changed_when: false
+
+    - name: Wait for the Ollama API
+      ansible.builtin.uri:
+        url: http://127.0.0.1:11434/api/version
+        status_code: 200
+      register: llm_stack_ollama_up
+      until: llm_stack_ollama_up.status == 200
+      retries: 30
+      delay: 2
+      check_mode: false
+
+    - name: Models Ollama already has
+      ansible.builtin.command: docker exec ollama ollama list
+      register: llm_stack_ollama_models
+      changed_when: false
+      check_mode: false
+
+    - name: Pull the model
+      ansible.builtin.command: docker exec ollama ollama pull {{ llm_stack_qwen_model }}
+      when: llm_stack_qwen_model not in llm_stack_ollama_models.stdout
+      changed_when: true
+      async: 7200
+      poll: 15
+  always:
+    - name: Stop Ollama again (the idle timer decides when it runs)
+      ansible.builtin.command: docker compose -f {{ llm_stack_compose_file }} stop ollama
+      changed_when: false

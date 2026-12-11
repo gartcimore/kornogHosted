@@ -1,0 +1,23 @@
+# NOT LIVE. Traefik only loads rproxy/traefik/dynamic/. Cutover step of
+# docs/llm-setup.md: after the llm_stack role ran on pachimari and Open WebUI
+# answers on http://192.168.0.33:3000,
+#   git mv rproxy/traefik/pending/routes-pachimari.yml rproxy/traefik/dynamic/
+#   ansible-playbook site.yml --limit rproxy --tags stacks -K
+# then add the UniFi A record chat.kornoglab.fr -> 192.168.0.21.
+# Pachimari is a desktop that is often off or busy: Traefik answers 502/504
+# when nothing listens, which is expected. Traefik proxies WebSockets (chat
+# streaming) without extra settings.
+
+http:
+  routers:
+    llm:
+      rule: Host(`chat.kornoglab.fr`)
+      entryPoints: [websecure]
+      tls: {}
+      service: llm
+
+  services:
+    llm:
+      loadBalancer:
+        servers:
+          - url: http://192.168.0.33:3000

@@ -20,6 +20,7 @@ This creates the `volumes/` tree (git-ignored) where each service stores its dat
 | [core-keeper](core-keeper/) | Core Keeper dedicated game server |
 | [it-tools](it-tools/) | Developer utility tools collection |
 | [librespeed](librespeed/) | LibreSpeed self-hosted speedtest |
+| [llm](docs/llm-setup.md) | Local LLM on pachimari (Ollama or llama.cpp behind Open WebUI), deployed by the Ansible role `llm_stack`, opt-in |
 | [postgres](postgres/) | Password generator and samples for the shared PostgreSQL guest `db` (the service itself is the Ansible role `postgres_server`) |
 | [speedtest-tracker](speedtest-tracker/) | Speedtest Tracker with SQLite |
 | [zigbee2mqtt](zigbee2mqtt/) | Zigbee2MQTT bridge (SLZB-MR3 coordinator over TCP). Runs in the LXC guest `zigbee` (`192.168.0.24`) on orisa, see [docs/zigbee2mqtt-migration.md](docs/zigbee2mqtt-migration.md) |

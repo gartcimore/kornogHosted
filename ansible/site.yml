@@ -74,3 +74,13 @@
   roles:
     - role: ymir_stack
       tags: [ymir, never]
+
+# Opt-in: never runs unless asked (`--limit pachimari --tags llm`). The desktop
+# is also the controller and is not always on, so a normal run leaves it alone.
+# Needs `-K` (local sudo). Guide: docs/llm-setup.md.
+- name: Local LLM on the gaming desktop
+  hosts: gaming
+  become: true
+  roles:
+    - role: llm_stack
+      tags: [llm, never]

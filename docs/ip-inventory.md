@@ -23,7 +23,7 @@ and look in the UniFi client list. A device with a hand-set static IP does not a
 | `.15` | APsystems ECU (monitoring) | solar monitoring, Wi-Fi | UniFi fixed IP | same function as `.14` on its Wi-Fi interface | Wi-Fi |
 | `.20` | `heimdall` | Raspberry Pi | UniFi fixed IP | the parr stack and Traefik moved to orisa on 2026-11-17 (its `arr` service is disabled, containers removed, data kept as a rollback copy). `heimdall.kornoglab.fr` still points here. To retire after a few days | rack 9 |
 | `.30` | Home Assistant | HA | UniFi fixed IP | `:8123` | ? |
-| `.33` | `pachimari` | your desktop | UniFi fixed IP | | ? |
+| `.33` | `pachimari` | your desktop | UniFi fixed IP | Gaming PC (RTX 2060, 6 GB) and Ansible controller. Local LLM host: role `llm_stack`, [llm-setup.md](llm-setup.md) | ? |
 | `.40` | Philips SmartTV (living room) | TV | UniFi fixed IP | UniFi shows hostname `USWFlexMiniChas`, which is a wrong name set by the TV. It is plugged into port 2 of the USW Flex Mini "salon" | Flex Mini salon 2 |
 | `.44` | `drogo` | NAS | UniFi fixed IP | `drogo.kornoglab.fr` | rack 10 |
 | `.54` | `ymir` | Synology NAS | UniFi fixed IP | `ymir.kornoglab.fr`. NFS: `data`, `proxmox-backup` | rack 11+12 (LACP bond) |

@@ -1,0 +1,77 @@
+# {{ ansible_managed }}
+#
+# Two interchangeable backends, only ONE runs at a time (they would fight for VRAM):
+#   profile "qwen"    -> Ollama + {{ llm_stack_qwen_model }}
+#   profile "inkling" -> llama.cpp + {{ llm_stack_inkling_gguf }}
+# Open WebUI is always the front end and knows both. Use `llm-switch`, not this file directly.
+
+{% set zrw = ':z' if (llm_stack_selinux_relabel | bool) else '' %}
+{% set zro = ':ro,z' if (llm_stack_selinux_relabel | bool) else ':ro' %}
+name: llm
+
+services:
+  ollama:
+    profiles: ["qwen"]
+    image: {{ llm_stack_ollama_image }}
+    container_name: ollama
+    restart: "no"
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - {{ llm_stack_data_dir }}/ollama:/root/.ollama{{ zrw }}
+    environment:
+      - OLLAMA_KEEP_ALIVE=5m
+      - OLLAMA_FLASH_ATTENTION=1
+      - OLLAMA_KV_CACHE_TYPE=q8_0
+      - OLLAMA_MAX_LOADED_MODELS=1
+      - OLLAMA_CONTEXT_LENGTH={{ llm_stack_context }}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  llama:
+    profiles: ["inkling"]
+    image: {{ llm_stack_llama_image }}
+    container_name: llama
+    restart: "no"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - {{ llm_stack_data_dir }}/models:/models{{ zro }}
+    command: >
+      -m /models/{{ llm_stack_inkling_gguf }}
+      --host 0.0.0.0 --port 8080
+      -ngl 99
+      --n-cpu-moe {{ llm_stack_inkling_n_cpu_moe }}
+      -c {{ llm_stack_context }}
+      --jinja
+      --reasoning-effort {{ llm_stack_inkling_reasoning_effort }}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  open-webui:
+    image: {{ llm_stack_webui_image }}
+    container_name: open-webui
+    restart: "no"
+    ports:
+      - "{{ llm_stack_webui_bind }}:{{ llm_stack_webui_port }}:8080"
+    env_file:
+      - llm.secrets.env
+    environment:
+      # Only read on the FIRST start; afterwards change them in Admin Settings > Connections.
+      - ENABLE_OLLAMA_API=true
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - ENABLE_OPENAI_API=true
+      - OPENAI_API_BASE_URL=http://llama:8080/v1
+      - OPENAI_API_KEY=none
+    volumes:
+      - {{ llm_stack_data_dir }}/open-webui:/app/backend/data{{ zrw }}
