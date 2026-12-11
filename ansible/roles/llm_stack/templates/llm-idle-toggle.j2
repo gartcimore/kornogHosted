@@ -1,22 +1,20 @@
 #!/usr/bin/env bash
 # {{ ansible_managed }}
-# Brings the LLM stack to the wanted state. Run every 30 s by llm-idle-toggle.timer,
-# and once by llm-switch.
+# Brings the LLM units to the wanted state. Run every 30 s by llm-idle-toggle.timer
+# and once by llm-switch (through sudo). Needs root: it starts and stops system units.
 #
 # State file /var/lib/llm/selected holds one of:
-#   off                  everything stopped
-#   qwen | inkling       run that backend only while the desktop session is idle
-#   force-qwen | force-inkling
-#                        run that backend regardless of idle (used for benchmarks)
+#   off                        everything stopped
+#   qwen | inkling             run that backend only while the desktop is idle or locked
+#   force-qwen | force-inkling run that backend regardless (benchmarks)
 set -euo pipefail
 
-# Defaults rendered by Ansible; the systemd unit also sets LLM_USER / LLM_COMPOSE.
+# Defaults rendered by Ansible; the systemd unit also sets LLM_USER.
 DEFAULT_USER='{{ llm_stack_user }}'
-DEFAULT_COMPOSE='{{ llm_stack_compose_file }}'
 USER_NAME="${LLM_USER:-$DEFAULT_USER}"
-COMPOSE_FILE="${LLM_COMPOSE:-$DEFAULT_COMPOSE}"
 STATE_DIR=/var/lib/llm
 STATE_FILE="$STATE_DIR/selected"
+ALL_UNITS="ollama.service llama.service open-webui.service"
 
 mkdir -p "$STATE_DIR"
 exec 9>"$STATE_DIR/lock"
@@ -28,34 +26,33 @@ case "$selected" in
   force-*) force=1; selected=${selected#force-} ;;
 esac
 
-# Run docker compose quietly, show its output only on failure (this runs every 30 s).
-dc() {
-  local out
-  if ! out=$(docker compose -f "$COMPOSE_FILE" "$@" 2>&1); then
-    echo "$out" >&2
-    return 1
-  fi
+# Idle = every graphical session of the user is flagged idle (GNOME sets IdleHint)
+# or locked (KDE sets LockedHint when the screen locks). No graphical session counts as idle.
+is_idle() {
+  local sid type idle locked
+  for sid in $(loginctl list-sessions --no-legend | awk -v u="$USER_NAME" '$3==u {print $1}'); do
+    type=$(loginctl show-session "$sid" -p Type --value)
+    case "$type" in x11|wayland|mir) ;; *) continue ;; esac
+    idle=$(loginctl show-session "$sid" -p IdleHint --value)
+    locked=$(loginctl show-session "$sid" -p LockedHint --value)
+    if [ "$idle" != yes ] && [ "$locked" != yes ]; then
+      return 1
+    fi
+  done
+  return 0
 }
 
-is_idle() {
-  local sid idle
-  sid=$(loginctl list-sessions --no-legend | awk -v u="$USER_NAME" '$3==u {print $1; exit}')
-  if [ -z "$sid" ]; then
-    return 0                               # no session at all counts as idle
-  fi
-  idle=$(loginctl show-session "$sid" -p IdleHint --value)
-  [ "$idle" = "yes" ]
-}
+stop_all() { systemctl stop $ALL_UNITS 2>/dev/null || true; }
 
 case "$selected" in
-  qwen)    want=ollama; other=llama ;;
-  inkling) want=llama;  other=ollama ;;
-  *)       dc stop ollama llama open-webui; exit 0 ;;
+  qwen)    want=ollama.service; other=llama.service ;;
+  inkling) want=llama.service;  other=ollama.service ;;
+  *)       stop_all; exit 0 ;;
 esac
 
 if [ "$force" = 1 ] || is_idle; then
-  dc stop "$other"                         # free the VRAM before starting the other one
-  dc up -d "$want" open-webui
+  systemctl stop "$other" 2>/dev/null || true     # free the VRAM before starting the other one
+  systemctl start "$want" open-webui.service
 else
-  dc stop ollama llama open-webui
+  stop_all
 fi

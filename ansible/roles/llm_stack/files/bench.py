@@ -73,7 +73,7 @@ def gpu_used_mib():
 
 def ram_used_mib():
     """MemTotal - MemAvailable. mmap'ed model weights count as reclaimable page cache, so this
-    understates what llama.cpp really uses: cross-check with `free -h` or `docker stats`."""
+    understates what llama.cpp really uses: cross-check with `free -h` or `sudo podman stats`."""
     try:
         info = {}
         with open("/proc/meminfo") as f:
@@ -262,7 +262,7 @@ def main():
         f.write("\ntok/s = completion tokens (thinking included) / time since first token. "
                 "`~` means the server sent no usage data and chunks were counted instead.\n")
         f.write("RAM figure is MemTotal - MemAvailable: memory-mapped weights are page cache and "
-                "are under-counted, check `free -h` / `docker stats` as well.\n\n")
+                "are under-counted, check `free -h` / `sudo podman stats` as well.\n\n")
         for r in rows:
             f.write(f"## {r['id']}\n\n**Prompt:** {r['prompt']}\n\n")
             f.write(f"**Answer** (check: {r['check']}):\n\n{r['answer'].strip() or '_empty_'}\n\n")

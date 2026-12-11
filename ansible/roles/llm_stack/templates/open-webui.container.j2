@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+# Front end for both backends. Traefik on rproxy reaches it on {{ llm_stack_webui_bind }}:{{ llm_stack_webui_port }}.
+[Unit]
+Description=Open WebUI (chat front end)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=open-webui
+Image={{ llm_stack_webui_image }}
+Network=llm.network
+PublishPort={{ llm_stack_webui_bind }}:{{ llm_stack_webui_port }}:8080
+EnvironmentFile={{ llm_stack_dir }}/llm.secrets.env
+# Only read on the FIRST start; afterwards change them in Admin Settings > Connections.
+Environment=ENABLE_OLLAMA_API=true
+Environment=OLLAMA_BASE_URL=http://ollama:11434
+Environment=ENABLE_OPENAI_API=true
+Environment=OPENAI_API_BASE_URL=http://llama:8080/v1
+Environment=OPENAI_API_KEY=none
+Volume={{ llm_stack_data_dir }}/open-webui:/app/backend/data:z
+
+[Service]
+Restart=no
+TimeoutStartSec=900

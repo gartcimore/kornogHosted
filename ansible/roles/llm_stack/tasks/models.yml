@@ -1,4 +1,28 @@
 ---
+- name: Container images
+  when: llm_stack_pull_images | bool
+  block:
+    - name: Which images are already local?
+      ansible.builtin.command: podman image exists {{ item }}
+      register: llm_stack_images
+      loop:
+        - "{{ llm_stack_ollama_image }}"
+        - "{{ llm_stack_llama_image }}"
+        - "{{ llm_stack_webui_image }}"
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Pull the missing images
+      ansible.builtin.command: podman pull {{ item.item }}
+      loop: "{{ llm_stack_images.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.rc != 0
+      changed_when: true
+      async: 3600
+      poll: 15
+
 - name: Inkling GGUF
   when: llm_stack_download_inkling | bool
   block:
@@ -46,8 +70,9 @@
         - "'Could not find' not in (llm_stack_timer_pause.msg | default(''))"   # first run: no unit yet
 
     - name: Start Ollama
-      ansible.builtin.command: docker compose -f {{ llm_stack_compose_file }} up -d ollama
-      changed_when: false
+      ansible.builtin.systemd:
+        name: ollama.service
+        state: started
 
     - name: Wait for the Ollama API
       ansible.builtin.uri:
@@ -60,18 +85,19 @@
       check_mode: false
 
     - name: Models Ollama already has
-      ansible.builtin.command: docker exec ollama ollama list
+      ansible.builtin.command: podman exec ollama ollama list
       register: llm_stack_ollama_models
       changed_when: false
       check_mode: false
 
     - name: Pull the model
-      ansible.builtin.command: docker exec ollama ollama pull {{ llm_stack_qwen_model }}
+      ansible.builtin.command: podman exec ollama ollama pull {{ llm_stack_qwen_model }}
       when: llm_stack_qwen_model not in llm_stack_ollama_models.stdout
       changed_when: true
       async: 7200
       poll: 15
   always:
     - name: Stop Ollama again (the idle timer decides when it runs)
-      ansible.builtin.command: docker compose -f {{ llm_stack_compose_file }} stop ollama
-      changed_when: false
+      ansible.builtin.systemd:
+        name: ollama.service
+        state: stopped

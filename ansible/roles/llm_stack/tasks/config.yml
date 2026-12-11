@@ -39,18 +39,29 @@
     group: root
     mode: "0600"
 
-- name: Compose file
+- name: Quadlet directory
+  ansible.builtin.file:
+    path: "{{ llm_stack_quadlet_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Quadlet units (network and the three containers)
   ansible.builtin.template:
-    src: docker-compose.yml.j2
-    dest: "{{ llm_stack_compose_file }}"
+    src: "{{ item }}.j2"
+    dest: "{{ llm_stack_quadlet_dir }}/{{ item }}"
     owner: root
     group: root
     mode: "0644"
-
-- name: Validate the compose file
-  ansible.builtin.command: docker compose -f {{ llm_stack_compose_file }} config --quiet
-  changed_when: false
-  check_mode: false
+  loop:
+    - llm.network
+    - ollama.container
+    - llama.container
+    - open-webui.container
+  notify:
+    - Reload systemd
+    - Restart running LLM units
 
 - name: Install the llm-switch command
   ansible.builtin.copy:
@@ -76,6 +87,16 @@
     group: root
     mode: "0755"
 
+- name: Let the desktop user run the toggle through sudo, nothing else
+  ansible.builtin.template:
+    src: llm-sudoers.j2
+    dest: /etc/sudoers.d/llm-switch
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+  when: llm_stack_sudoers | bool
+
 - name: Install the systemd service and timer
   ansible.builtin.template:
     src: "{{ item }}.j2"
@@ -86,6 +107,16 @@
   loop:
     - llm-idle-toggle.service
     - llm-idle-toggle.timer
+  notify: Reload systemd
+
+- name: Boot-time CDI refresh unit (only when this role generated the spec, or when forced)
+  ansible.builtin.template:
+    src: llm-cdi-refresh.service.j2
+    dest: /etc/systemd/system/llm-cdi-refresh.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: (llm_stack_cdi_generated is changed) or (llm_stack_cdi_boot_refresh | bool)
   notify: Reload systemd
 
 - name: Make systemd see the new units before they are used

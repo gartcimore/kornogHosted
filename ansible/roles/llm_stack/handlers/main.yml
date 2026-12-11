@@ -1,9 +1,9 @@
 ---
-- name: Restart docker
-  ansible.builtin.systemd:
-    name: docker
-    state: restarted
-
 - name: Reload systemd
   ansible.builtin.systemd:
     daemon_reload: true
+
+# Quadlet units changed: a unit that is running keeps its old container until restarted.
+- name: Restart running LLM units  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl try-restart ollama.service llama.service open-webui.service
+  changed_when: true

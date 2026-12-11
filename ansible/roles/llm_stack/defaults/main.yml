@@ -1,23 +1,19 @@
 ---
-# User who uses the box: gets docker access, owns /var/lib/llm, and is the user whose desktop
-# session idle state decides when the LLM may run.
+# User who uses the box: owns /var/lib/llm, may run llm-switch, and is the user whose desktop
+# session decides when the LLM may run.
 llm_stack_user: "{{ ansible_user | default(lookup('env', 'USER')) }}"
 
-llm_stack_dir: /opt/llm            # compose file, secrets
+llm_stack_dir: /opt/llm            # secrets
 llm_stack_data_dir: /srv/llm       # models, Ollama store, Open WebUI data (plan for 20 GB+)
 
-# Prerequisites. The NVIDIA *driver* and Docker are never installed by this role (checked only).
-# The NVIDIA container toolkit is installed from NVIDIA's apt repository on Debian-family hosts
-# only. On any other distribution it must already be set up, and the role checks that Docker has
-# an `nvidia` runtime (set llm_stack_check_docker_runtime: false to skip that check).
-llm_stack_install_nvidia_toolkit: "{{ ansible_facts['os_family'] == 'Debian' }}"
-llm_stack_check_docker_runtime: true
+# Containers run as rootful Podman, described as Quadlet units in /etc/containers/systemd.
+# Prerequisites that are only CHECKED, never installed: the NVIDIA driver, Podman with Quadlet,
+# and the NVIDIA container toolkit (nvidia-ctk). The role generates the CDI spec if it is missing.
+llm_stack_gpu_label_disable: true  # SecurityLabelDisable=true on the GPU containers (SELinux vs /dev/nvidia*)
+llm_stack_cdi_boot_refresh: false  # force the boot-time CDI refresh unit even if the spec already existed
 
-# Append :z to bind mounts (needed by Docker on SELinux hosts such as Fedora/Bazzite).
-llm_stack_selinux_relabel: "{{ (ansible_facts['selinux']['status'] | default('disabled')) == 'enabled' }}"
-
-# Images. Pin them to explicit versions once everything works.
-llm_stack_ollama_image: ollama/ollama:latest
+# Images (fully qualified for Podman). Pin them to explicit versions once everything works.
+llm_stack_ollama_image: docker.io/ollama/ollama:latest
 llm_stack_llama_image: ghcr.io/ggml-org/llama.cpp:server-cuda   # needs build >= b12611
 llm_stack_webui_image: ghcr.io/open-webui/open-webui:main
 
@@ -37,12 +33,14 @@ llm_stack_inkling_gguf: Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf   # or ...-Q2_K_XL.ggu
 llm_stack_inkling_n_cpu_moe: 24    # layers whose experts stay in RAM (24 = all). Lower to use spare VRAM.
 llm_stack_inkling_reasoning_effort: medium
 llm_stack_download_inkling: true   # ~11 GB for IQ3_S
+llm_stack_pull_images: true        # pre-pull the three images (several GB) so the first start is quick
 
-# Idle automation
+# Idle automation and the sudoers rule that lets llm-switch trigger it without a password
 llm_stack_enable_idle_timer: true
 llm_stack_timer_interval: 30s
+llm_stack_sudoers: true
 
 # Derived (rarely changed)
 llm_stack_inkling_path: "{{ llm_stack_data_dir }}/models/{{ llm_stack_inkling_gguf }}"
 llm_stack_inkling_url: "https://huggingface.co/{{ llm_stack_inkling_repo }}/resolve/main/{{ llm_stack_inkling_gguf }}"
-llm_stack_compose_file: "{{ llm_stack_dir }}/docker-compose.yml"
+llm_stack_quadlet_dir: /etc/containers/systemd

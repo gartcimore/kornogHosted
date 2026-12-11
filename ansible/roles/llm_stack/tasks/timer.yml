@@ -4,3 +4,9 @@
     name: llm-idle-toggle.timer
     enabled: "{{ llm_stack_enable_idle_timer | bool }}"
     state: "{{ 'started' if (llm_stack_enable_idle_timer | bool) else 'stopped' }}"
+
+- name: Boot-time CDI refresh enabled
+  ansible.builtin.systemd:
+    name: llm-cdi-refresh.service
+    enabled: true
+  when: (llm_stack_cdi_generated is changed) or (llm_stack_cdi_boot_refresh | bool)

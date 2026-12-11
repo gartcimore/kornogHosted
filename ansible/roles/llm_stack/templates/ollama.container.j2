@@ -1,0 +1,26 @@
+# {{ ansible_managed }}
+# Backend "qwen": Ollama. Started and stopped by llm-idle-toggle / llm-switch, never at boot.
+[Unit]
+Description=Ollama (LLM backend qwen)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=ollama
+Image={{ llm_stack_ollama_image }}
+Network=llm.network
+PublishPort=127.0.0.1:11434:11434
+Volume={{ llm_stack_data_dir }}/ollama:/root/.ollama:z
+Environment=OLLAMA_KEEP_ALIVE=5m
+Environment=OLLAMA_FLASH_ATTENTION=1
+Environment=OLLAMA_KV_CACHE_TYPE=q8_0
+Environment=OLLAMA_MAX_LOADED_MODELS=1
+Environment=OLLAMA_CONTEXT_LENGTH={{ llm_stack_context }}
+AddDevice=nvidia.com/gpu=all
+{% if llm_stack_gpu_label_disable | bool %}
+SecurityLabelDisable=true
+{% endif %}
+
+[Service]
+Restart=no
+TimeoutStartSec=900

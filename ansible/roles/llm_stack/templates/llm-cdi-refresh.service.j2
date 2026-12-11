@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+# The CDI spec lists the driver's libraries. Regenerate it at boot so a driver update
+# (rpm-ostree upgrade + reboot) does not leave containers with a stale GPU description.
+[Unit]
+Description=Regenerate the NVIDIA CDI spec for Podman
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
+
+[Install]
+WantedBy=multi-user.target

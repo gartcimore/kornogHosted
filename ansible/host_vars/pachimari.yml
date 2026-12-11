@@ -8,7 +8,7 @@
 llm_stack_webui_bind: 192.168.0.33
 
 # Pin these once the stack works (llama.cpp needs build b12611 or newer).
-# llm_stack_ollama_image: ollama/ollama:<version>
+# llm_stack_ollama_image: docker.io/ollama/ollama:<version>
 # llm_stack_llama_image: ghcr.io/ggml-org/llama.cpp:server-cuda-b<build>
 # llm_stack_webui_image: ghcr.io/open-webui/open-webui:<version>
 

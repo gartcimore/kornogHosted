@@ -15,6 +15,11 @@ STATE_DIR=/var/lib/llm
 STATE_FILE="$STATE_DIR/selected"
 TOGGLE="${LLM_TOGGLE:-/usr/local/bin/llm-idle-toggle}"
 
+# The toggle starts and stops system units: it needs root (a sudoers rule allows exactly this script).
+run_toggle() {
+  if [ "$(id -u)" -eq 0 ]; then "$TOGGLE"; else sudo -n "$TOGGLE"; fi
+}
+
 mkdir -p "$STATE_DIR"
 
 usage() {
@@ -31,18 +36,19 @@ case "${1:-status}" in
     else
       usage
     fi
-    "$TOGGLE"
+    run_toggle
     echo "selected: $(cat "$STATE_FILE")"
     ;;
   off)
     echo off > "$STATE_FILE"
-    "$TOGGLE"
+    run_toggle
     echo "selected: off"
     ;;
   status)
     echo "selected: $(cat "$STATE_FILE" 2>/dev/null || echo off)"
-    docker ps --filter name=ollama --filter name=llama --filter name=open-webui \
-      --format 'table {{.Names}}\t{{.Status}}'
+    for u in ollama llama open-webui; do
+      printf '%-12s %s\n' "$u" "$(systemctl is-active "$u.service" 2>/dev/null || true)"
+    done
     if command -v nvidia-smi >/dev/null; then
       nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader
     fi

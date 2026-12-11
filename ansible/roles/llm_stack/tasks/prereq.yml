@@ -10,96 +10,79 @@
   ansible.builtin.assert:
     that: llm_stack_gpu.rc == 0
     fail_msg: >-
-      nvidia-smi does not work on this host. Install the proprietary NVIDIA driver first
-      (docs/llm-setup.md, step 2), reboot, check that `nvidia-smi` lists the GPU, then re-run.
+      nvidia-smi does not work on this host. Install or fix the NVIDIA driver first (on Bazzite, use the
+      -nvidia image), reboot, check that `nvidia-smi` lists the GPU, then re-run.
     success_msg: "GPU found: {{ (llm_stack_gpu.stdout_lines | default([])) | first | default('ok') }}"
 
-- name: Probe Docker and the compose plugin
-  ansible.builtin.command: docker compose version
-  register: llm_stack_docker
+- name: Probe Podman
+  ansible.builtin.command: podman --version
+  register: llm_stack_podman
   changed_when: false
   failed_when: false
   check_mode: false
 
-- name: Stop here if Docker is missing
+- name: Look for the Quadlet systemd generator
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /usr/lib/systemd/system-generators/podman-system-generator
+    - /usr/libexec/podman/quadlet
+  register: llm_stack_quadlet
+
+- name: Stop here if Podman or Quadlet is missing
   ansible.builtin.assert:
-    that: llm_stack_docker.rc == 0
-    fail_msg: >-
-      `docker compose version` fails. Install Docker Engine with the compose plugin first
-      (docs/llm-setup.md, step 3), then re-run.
+    that:
+      - llm_stack_podman.rc == 0
+      - llm_stack_quadlet.results | selectattr('stat.exists') | list | length > 0
+    fail_msg: "Podman with Quadlet support (Podman 4.4 or newer) is required: `podman --version` and the systemd generator were not both found."
+    success_msg: "{{ llm_stack_podman.stdout }}"
 
-- name: NVIDIA container toolkit
-  when: llm_stack_install_nvidia_toolkit | bool
-  block:
-    - name: The toolkit install only supports Debian/Ubuntu
-      ansible.builtin.assert:
-        that: ansible_os_family == 'Debian'
-        fail_msg: >-
-          Not a Debian-family host: install nvidia-container-toolkit by hand
-          (https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html),
-          run `nvidia-ctk runtime configure --runtime=docker`, restart Docker, then re-run with
-          -e llm_stack_install_nvidia_toolkit=false
-
-    - name: NVIDIA container toolkit apt repository
-      ansible.builtin.deb822_repository:
-        name: nvidia-container-toolkit
-        types: [deb]
-        uris: "https://nvidia.github.io/libnvidia-container/stable/deb/{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
-        suites: ["/"]
-        signed_by: https://nvidia.github.io/libnvidia-container/gpgkey
-        install_python_debian: true     # the module needs python3-debian on the target
-        state: present
-        enabled: true
-
-    - name: Install nvidia-container-toolkit
-      ansible.builtin.apt:
-        name: nvidia-container-toolkit
-        state: present
-        update_cache: true
-        cache_valid_time: 3600
-
-    - name: Check whether Docker already knows the nvidia runtime
-      ansible.builtin.command: grep -qs nvidia /etc/docker/daemon.json
-      register: llm_stack_nvidia_runtime
-      changed_when: false
-      failed_when: false
-      check_mode: false
-
-    - name: Register the nvidia runtime with Docker
-      ansible.builtin.command: nvidia-ctk runtime configure --runtime=docker
-      when: llm_stack_nvidia_runtime.rc != 0
-      changed_when: true
-      notify: Restart docker
-
-- name: Restart Docker now if the runtime changed
-  ansible.builtin.meta: flush_handlers
-
-- name: Does Docker have an nvidia runtime?
-  ansible.builtin.command: docker info --format '{% raw %}{{json .Runtimes}}{% endraw %}'
-  register: llm_stack_runtimes
+- name: Probe the NVIDIA container toolkit CLI
+  ansible.builtin.command: nvidia-ctk --version
+  register: llm_stack_ctk
   changed_when: false
   failed_when: false
   check_mode: false
-  when: llm_stack_check_docker_runtime | bool
 
-- name: Stop here if Docker cannot hand the GPU to containers
+- name: Stop here if nvidia-ctk is missing
   ansible.builtin.assert:
-    that: "'nvidia' in llm_stack_runtimes.stdout"
+    that: llm_stack_ctk.rc == 0
     fail_msg: >-
-      Docker has no `nvidia` runtime, so the compose GPU reservation cannot work. Install and configure the
-      NVIDIA container toolkit for this distribution (`sudo nvidia-ctk runtime configure --runtime=docker`, then
-      restart Docker), or re-run with -e llm_stack_check_docker_runtime=false if you know it is set up another way.
-  when: llm_stack_check_docker_runtime | bool
+      nvidia-ctk (NVIDIA container toolkit) was not found. Bazzite's NVIDIA images are expected to include it;
+      if this one does not, install the toolkit for your distribution (on an rpm-ostree system it has to be
+      layered and the machine rebooted; not automated here), then re-run.
 
-- name: Look up the docker group
-  ansible.builtin.getent:
-    database: group
-    key: docker
-    fail_key: false
+- name: Which CDI devices are defined?
+  ansible.builtin.command: nvidia-ctk cdi list
+  register: llm_stack_cdi
+  changed_when: false
+  failed_when: false
+  check_mode: false
 
-- name: Let the desktop user run docker without sudo (takes effect at next login)
-  ansible.builtin.user:
-    name: "{{ llm_stack_user }}"
-    groups: docker
-    append: true
-  when: getent_group['docker'] is defined and getent_group['docker'] is not none
+- name: Directory for the CDI spec
+  ansible.builtin.file:
+    path: /etc/cdi
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: "'nvidia.com/gpu=all' not in llm_stack_cdi.stdout"
+
+- name: Generate the CDI spec for the GPU
+  ansible.builtin.command: nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
+  when: "'nvidia.com/gpu=all' not in llm_stack_cdi.stdout"
+  register: llm_stack_cdi_generated
+  changed_when: true
+
+- name: Check the CDI spec again
+  ansible.builtin.command: nvidia-ctk cdi list
+  register: llm_stack_cdi_after
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Stop here if Podman cannot hand the GPU to containers
+  ansible.builtin.assert:
+    that: "'nvidia.com/gpu=all' in llm_stack_cdi_after.stdout"
+    fail_msg: "`nvidia-ctk cdi list` does not list nvidia.com/gpu=all, so `AddDevice=nvidia.com/gpu=all` cannot work."
+  when: not ansible_check_mode

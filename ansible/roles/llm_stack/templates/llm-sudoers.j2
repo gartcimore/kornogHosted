@@ -1,0 +1,3 @@
+# {{ ansible_managed }}
+# llm-switch (run as {{ llm_stack_user }}) asks the root-only toggle script to start/stop the LLM units.
+{{ llm_stack_user }} ALL=(root) NOPASSWD: /usr/local/bin/llm-idle-toggle
