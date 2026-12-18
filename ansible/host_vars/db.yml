@@ -28,3 +28,5 @@ postgres_server_services:
     clients: []
   - name: authelia
     clients: ["192.168.0.25"]
+  - name: paperless
+    clients: ["192.168.0.28"]

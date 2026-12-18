@@ -17,7 +17,7 @@ Prometheus, Loki and Grafana on the `monitoring` guest (CT 127, `192.168.0.27`),
 
 Prometheus and Loki have no Traefik route and no login. Anything on the LAN can query them until the guest firewall exists (known, accepted in the plan).
 
-Scraped: orisa, `rproxy`, `jellyfin`, `arr`, `db` and `monitoring` (node metrics), Traefik, Loki, Prometheus itself, and Proxmox through `pve-exporter`. `zigbee` is not scraped because it is not created yet. Add `192.168.0.24:9100` to `monitoring/prometheus/prometheus.yml` when it is.
+Scraped: orisa, `rproxy`, `jellyfin`, `arr`, `db`, `monitoring`, `paperless` and `valkey` (node metrics), Traefik, Loki, Prometheus itself, and Proxmox through `pve-exporter`. `zigbee` is not scraped because it is not created yet. Add `192.168.0.24:9100` to `monitoring/prometheus/prometheus.yml` when it is.
 
 Grafana is provisioned from files: datasources (Prometheus, Loki, by DNS name), three dashboards (`Nodes`, `Traefik`, `Docker logs`) and the alerting setup. Anonymous access is off. Grafana's own database can be lost without losing the setup.
 

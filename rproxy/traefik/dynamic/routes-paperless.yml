@@ -1,0 +1,18 @@
+# Paperless-ngx runs on the paperless guest (CT 128, see ansible/host_vars/paperless.yml).
+# It has its own login, no forward-auth.
+# The file provider does not expand variables, so the domain is written out.
+# After editing, `ansible-playbook site.yml --limit rproxy --tags stacks` deploys it.
+
+http:
+  routers:
+    paperless:
+      rule: Host(`paperless.kornoglab.fr`)
+      entryPoints: [websecure]
+      tls: {}
+      service: paperless
+
+  services:
+    paperless:
+      loadBalancer:
+        servers:
+          - url: http://192.168.0.28:8000

@@ -80,7 +80,7 @@
           tags: [stacks]
       tags: [stacks]
 - name: Native guest software
-  hosts: native_guests
+  hosts: native_guests:!valkey
   tasks:
     - name: Wait for the guest to accept SSH
       ansible.builtin.wait_for_connection:
@@ -92,6 +92,22 @@
         apply:
           tags: [postgres]
       tags: [postgres]
+
+# Shared broker. Needs valkey/users.env (paperless/make-secrets.sh, git secret reveal).
+- name: Valkey broker
+  hosts: valkey
+  become: true
+  tasks:
+    - name: Wait for the guest to accept SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+      tags: [always]
+    - name: Valkey
+      ansible.builtin.include_role:
+        name: valkey_server
+        apply:
+          tags: [valkey]
+      tags: [valkey]
 
 # Metrics of orisa and every guest (native ones included), scraped by Prometheus on the
 # monitoring guest. Must be able to run on its own: --tags nodeexporter.

@@ -17,3 +17,6 @@ monitoring/pve.env
 # Plaintext stack secrets anywhere in the repo (acme, speedtest, core-keeper, librespeed, ...).
 # The .sample templates and the git-secret .secret copies do not match and stay tracked.
 *.secrets.env
+# Plaintext Paperless secrets (paperless/make-secrets.sh) and Valkey ACL passwords (roles/valkey_server); commit the .secret files only.
+paperless/.env
+valkey/users.env
