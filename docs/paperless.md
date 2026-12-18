@@ -62,6 +62,12 @@ All commands from `ansible/` in your clone, on the branch with the secrets commi
 5. [OWNER] Backups in DSM, see [ymir-backup.md](ymir-backup.md) (tick `data/paperless` in `ymir-usb`, daily task to drogo).
 6. [OWNER] The scanner or phone app. Point it at the SMB path of the consume folder: `\\ymir\data\paperless\consume` (share `data`, folder `paperless/consume`), with a DSM user that can write there. Check the share name and the user in DSM. Folders are mode 777 like their neighbours, so the Paperless container (uid 1000) can read and delete what the scanner drops. To tighten later: as root on Ymir, `chown -R 1000:1000 /volume1/data/paperless` and `chmod -R 770`, and give the scanner's DSM user write access through a DSM permission.
 
+**First start: media folders must be owned by uid 1000.** Paperless's init runs as root and creates `media/documents/*` as the guest's root, which is host uid 100000 on Ymir (no squash). `chown` to 1000 then fails over NFS, and the app (uid 1000) cannot write (`Permission denied` on import). Fixed on 2026-12-18 by creating the folders as uid 1000 before Paperless first touches them, on the `paperless` guest:
+```bash
+sudo setpriv --reuid 1000 --regid 1000 --clear-groups mkdir -p /mnt/paperless/media/documents/{originals,thumbnails,archive}
+```
+If a root-owned folder already exists, remove it first (`sudo rm -r`, guest root owns it), then run the command above and restart the stack. The `chown ... Operation not permitted` lines in the container log are harmless once the folders are owned by 1000.
+
 Log in as `admin`. The password is `PAPERLESS_ADMIN_PASSWORD` in `paperless/.env`; it is only used when the admin user is first created. Change it in the web page, then it no longer matters in the file.
 
 ## Checks
