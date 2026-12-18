@@ -93,6 +93,9 @@ The real question is whether that guest belongs on orisa, because monitoring on 
 
 Decision: orisa, like the other guests, for consistency and backups. Cover the gap with one independent check that does not depend on orisa: for example a dead-man ping (a free external service, or a container on Ymir) that alerts to Discord when orisa's monitoring stops reporting. `disk_alert` and `boot_alert` already run on the host. This extra check is a later, small item.
 
+### One name per service (owner question, 2026-12-18)
+Other services and agents connect to Prometheus and Loki directly, not through Traefik. So each service gets its own DNS name from the start, all pointing at the `monitoring` guest for now: `prometheus.kornoglab.fr` (port 9090), `loki.kornoglab.fr` (port 3100), `grafana.kornoglab.fr` (through Traefik). Every agent and datasource uses these names, never the IP. If one service later moves to its own guest, only its DNS record changes. Shared infrastructure that unrelated stacks depend on (`db`, `valkey`) has its own guest; the three monitoring services form one product and stay together.
+
 ### Guest
 - LXC `monitoring`, VMID 127, `192.168.0.27`, 2 cores, 3 GB RAM, 512 MB swap, 40 GB disk on local NVMe, start order 4. Docker plus `compose_stack`, stack in a new `monitoring/` folder.
 - Prometheus and Loki data stay on local disk. Never on NFS: Prometheus's database does not behave well there.
