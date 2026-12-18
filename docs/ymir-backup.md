@@ -45,7 +45,8 @@ Shortcut: files of running containers are copied live, with no database dump. Fi
 |---|---|---|
 | `data/media` | 3.7 TB | Re-downloadable through Radarr, Sonarr, Lidarr and Bazarr. Losing it costs time, not data. The *arr databases (in the `arr` guest, hence in vzdump) remember what was there, so they can re-queue it |
 | `data/downloads` | 1.1 TB | Transient by nature |
-| `drogo` (second NAS) | - | Holds media only (read by orisa). Not covered, not irreplaceable |
+| `drogo` (second NAS), media shares (`data`, `downloads`, `video`, `music`) | - | Re-downloadable media, read by orisa. Not in the USB task |
+| `drogo` shares `homes`, `photo` and `hassio` (owner, 2026-12-18) | - | **Not media: personal files, photos and Home Assistant data.** Ymir's USB task does not cover them. drogo has its own Hyper Backup tasks to Amazon S3 (`Amazon S3 1` and `Amazon S3 2`, bucket `drogobackup`, about 403 GB, last success 2026-12-12 per the task page). [OWNER] check that `homes`, `photo` and `hassio` are in the source list of one of these tasks, and note the schedule (the page showed next run 2026-12-19 01:50). Unencrypted S3 copies of personal documents are a risk worth a look |
 
 Residual risk accepted by the owner: a Ymir volume failure loses `media` and `downloads` until they are fetched again. Personal media (family photos or videos, home recordings) that are not re-downloadable must not sit in `media`. [OWNER] confirm that none does. If some does, add that folder to 1.1.
 
