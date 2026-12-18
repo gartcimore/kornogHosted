@@ -96,3 +96,14 @@ Log in as `admin`. The password is `PAPERLESS_ADMIN_PASSWORD` in `paperless/.env
 - Valkey's systemd unit uses `PrivateUsers=true`; if it fails to start inside the unprivileged LXC, add a drop-in with `PrivateUsers=false`.
 - The DSM permissions of the consume folder over SMB.
 - `max_connections` on `db` is 50, shared with Authelia: watch it with a pool of a few connections.
+
+## Email import from Gmail (set up 2026-12-18)
+
+Attachments only (PDF, images): Gotenberg and Tika are not installed, so email bodies are not imported.
+
+- **Account** (Paperless > Mail > Mail accounts, entered by the owner): `gmail`, `imap.gmail.com:993` SSL, username the Gmail address, password a Google **app password** named `paperless` (Google account > Security > App passwords, needs 2-step verification). The password lives in the Paperless database on `db`, not in the repo. Revoke it in the Google account to cut access.
+- **Gmail labels**: `paperless` (to import) and `paperless/done` (created as `done` nested under `paperless`). Gmail exposes labels as IMAP folders; IMAP is always on.
+- **Rule** `gmail label paperless` (created with `manage.py shell`): folder `paperless`, maximum age 365 days, attachments only, title from the subject, tag `email`, then **move** the mail to `paperless/done` so it is never imported twice.
+- **Use**: put the `paperless` label on a mail with a PDF attached, by hand or with a Gmail filter (bank, energy supplier...). Paperless checks every 10 minutes (`PAPERLESS_EMAIL_TASK_CRON`).
+- **Logs**: `docker exec paperless tail /usr/src/paperless/data/log/mail.log` on the `paperless` guest. Processed mails are listed under Mail > Processed mails.
+- To also archive email bodies: add the Gotenberg and Tika containers (about 1 GB RAM) and change the rule's consumption scope.
