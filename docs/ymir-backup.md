@@ -119,9 +119,9 @@ Recommendation: keep both in the first USB run (21 GB is cheap). [OWNER] then lo
 1. Plug the drive into a USB 3 port of Ymir. Control Panel > External Devices: check that the drive shows up. If it is new, initialise it there (format ext4). An ext4 drive is read-only to Windows and macOS, which is acceptable: restores go through DSM or Hyper Backup Explorer.
 2. Hyper Backup > `+` > **Data backup task**.
 3. Destination type: **Local Folder & USB** (the multi-version one). Do **not** pick "Local Folder & USB (single-version)": Synology states that single-version tasks keep only one version and cannot be compressed or encrypted. The drive appears as a shared folder named `usbshare` (volumeUSB). Directory name: `ymir-backup`.
-4. Select sources, in the tree tick: `data/parr_backup`, `data/containers`, `data/postgres_backup`, `data/host-config`, `data/ha-backup` (when it exists), the whole `proxmox-backup` share, `docker`, and any other share from section 1.1. Leave `data/media` and `data/downloads` unticked. **Check on the first screen that subfolders can be ticked.** If DSM only allows whole shared folders, move the included folders into a new share `backup-src` (not done here, would need NFS and mount changes), or add the exclusions in the task settings. Do not start with the 4.8 TB `data` share ticked.
+4. Select sources, in the tree tick: `data/parr_backup`, `data/containers`, `data/postgres_backup`, `data/host-config`, `data/ha-backup` (when it exists), the whole `proxmox-backup` share, and any other share from section 1.1. Leave `docker` unticked while the task is not encrypted (section 7). Leave `data/media` and `data/downloads` unticked. **Check on the first screen that subfolders can be ticked.** If DSM only allows whole shared folders, move the included folders into a new share `backup-src` (not done here, would need NFS and mount changes), or add the exclusions in the task settings. Do not start with the 4.8 TB `data` share ticked.
 5. Application backup: none.
-6. Task name `ymir-usb`. Tick **Enable configuration backup** (the DSM config). Leave **Enable backup schedule** unticked (see 2.2). Tick **Enable client-side encryption**, set a long random password (at least 20 characters, from a password manager), and when DSM offers to download the encryption key (`.key`), download it too (section 6). Leave compression at the default.
+6. Task name `ymir-usb`. Tick **Enable configuration backup** (the DSM config). Leave **Enable backup schedule** unticked (see 2.2). Leave **client-side encryption off** (owner decision 2026-12-18: the archive must stay easy to open without Ymir, and there is no password to lose; consequences in section 7). Leave compression at the default.
 7. Rotation: enable backup rotation, **From the earliest versions**, keep **12 versions** (one per monthly run, one year of history). Smart Recycle is the alternative if the owner runs it more often.
 8. Integrity check: tick **Enable integrity check schedule**, **monthly**, at a time when the drive is normally plugged in (right after the backup, same evening). If the drive is away, the check fails, which is expected and the same as the missing-drive case in 4.3.
 9. Notifications: Control Panel > Notification > Email, and Push Service or Webhooks. Enable Hyper Backup events (backup failed, integrity check failed). Synology community posts report that integrity check failures have no notification entry of their own in some DSM versions, only a log line. Verify this once and, if it holds, rely on the monthly manual look at the task status (4.1 step 4). Discord: DSM webhooks can post to a custom URL, a Discord webhook needs a JSON body with a `content` field. If that does not fit, use email (the OVH redirection already used by orisa).
@@ -184,7 +184,7 @@ Design:
 
 When a second drive is bought, keep the same task design and rotate:
 
-1. Create a second Hyper Backup task (`ymir-usb-b`) pointed at drive B, with the same sources, settings and **the same encryption password** (one password to keep safe, not two). A task is bound to one destination, so one task per drive.
+1. Create a second Hyper Backup task (`ymir-usb-b`) pointed at drive B, with the same sources and settings. A task is bound to one destination, so one task per drive.
 2. Label the drives A and B. At each run, plug in the one that was away longest. Always keep one drive away from the rack, the other plugged in only during the run.
 3. The first run on a new drive copies everything again (hours, not minutes).
 4. The heartbeat (4.3) stays valid: it records the last success of either task, and an alert means both drives are stale.
@@ -210,7 +210,7 @@ A backup that was never restored is a hope. Test after the first run, then **eve
 5. Clean up: delete `restore-test` (`rm -rf` on a folder you created, after listing it). Eject the drive.
 6. Record the date and result in `docs/orisa-proxmox-setup.md` next to the other restore tests, or in your notes.
 
-**Restoring without Ymir, on pachimari.** Install Hyper Backup Explorer (a Synology desktop tool, Download Center), plug the drive in, open the `ymir-backup` folder from the drive, enter the password or the `.key` file. It lists the versions and extracts selected files to the local disk. Try it once while Ymir is healthy, so the total-loss path is known to work. Not verified here.
+**Restoring without Ymir, on pachimari.** Install Hyper Backup Explorer (a Synology desktop tool, Download Center), plug the drive in, open the `ymir-backup` folder from the drive (no password, the task is not encrypted). It lists the versions and extracts selected files to the local disk. Try it once while Ymir is healthy, so the total-loss path is known to work. Not verified here.
 
 ## 6. Restore runbook
 
@@ -253,12 +253,7 @@ Do 6.4, then 6.5, from the drive. This is the case the off-site drive exists for
 
 ## 7. Security
 
-- **Encryption.** Hyper Backup client-side encryption protects the data on the drive. The drive may be lost or stolen without exposing the data, since the PostgreSQL password hashes, the Proxmox host config (tokens, SMB credentials) and the plain `acme.secrets.env` in `/volume1/docker` are all in there. File system labels and sizes are not private.
-- **Password, three copies, none of them only on the NAS or only in the repo:**
-  1. the owner's password manager (with the downloaded `.key` file as an attachment);
-  2. a printed copy in a sealed envelope at a place that is neither the rack nor the drive (a relative's house, a safe);
-  3. optional: a git-secret file in this repo (for example `ymir/hyperbackup.password`). It is a convenience only: in a total loss the YubiKey may be gone too, so it must never be the only copy.
-  Without the password the drive is unreadable, with no recovery by Synology. Test the copy once by opening the backup in Hyper Backup Explorer.
+- **No encryption (owner decision 2026-12-18).** The task is not encrypted, so anyone who holds the drive can read every file on it: PostgreSQL password hashes, the Proxmox host config (tokens, SMB credentials), unencrypted Home Assistant backups and the personal files in `homes`. Do not leave the drive where a stranger can take it. Keep the `docker` folder (`acme.secrets.env` in plain text) out of the source list, because the repo rebuilds it with `git secret reveal` and the Ansible `ymir` tag. The Proxmox host-config tar (section 1.3) holds PVE tokens and SMB credentials: leave it out of the first run unless the drive stays at a place you trust. The gain: there is no password to lose, and the archive opens with Hyper Backup Explorer on any PC, with or without Ymir.
 - **Physical separation.** Keep the drive in a different room at least, ideally outside the home or in a fireproof box. A drive in the rack case dies with the rack (fire, water, power surge, theft).
 - **Plugged in only during the run.** Eject after each run, so a ransomware infection or a DSM error cannot reach the only off-line copy.
 - **Alerts without secrets.** The heartbeat message carries only a number. The Discord webhook stays in `nut/discord.env` (git-secret) and `/etc/nut/discord.env` on orisa.
