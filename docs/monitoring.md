@@ -27,7 +27,7 @@ All go to the Discord webhook already used by `nut` and `disk_alert`, through on
 
 | Rule | Fires when |
 |---|---|
-| Target down | a `node`, `traefik`, `loki`, `pve` or `postgres` target does not answer for 3 minutes |
+| Target down | a `node`, `traefik`, `loki`, `pve`, `postgres` or `snmp` target does not answer for 3 minutes |
 | Proxmox guest not running | `pve-exporter` reports an LXC guest as not running for 3 minutes |
 | Disk above 85 % | root filesystem of orisa or a guest, 10 minutes |
 | Memory above 90 % | 10 minutes |
@@ -39,7 +39,7 @@ All go to the Discord webhook already used by `nut` and `disk_alert`, through on
 | Valkey not reachable | `redis_up` is 0 for 3 minutes |
 | NAS volume or RAID not normal | `raidStatus` is not 1 (Synology: 1 normal) for 5 minutes. Needs SNMP, see below |
 | NAS disk temperature above 55 C | `diskTemperature`, 10 minutes. Needs SNMP |
-| NAS memory above 90 % | Synology `memUtilization`, 10 minutes. Needs SNMP. The meaning of this OID is taken from the module name, check the value once SNMP answers |
+| NAS memory above 85 % | Memory used without buffers and cache, from the `ucd_memory` module (`memTotalReal`, `memAvailReal`, `memBuffer`, `memCached`), 10 minutes. Needs SNMP |
 | Certificate expires in under 14 days | `traefik_tls_certs_not_after`. No data also alerts, so a missing metric does not hide an expiring certificate |
 
 Not covered: "backup job failed". `pve-exporter` does not report vzdump results. Proxmox's own Discord notification for backups remains the path for that. `disk_alert` and `boot_alert` stay as they are: they work when monitoring is down.
@@ -62,9 +62,11 @@ Applied 2026-12-18 (`--limit valkey`, then `--limit monitoring --tags stacks`). 
 - **Blackbox** (`prom/blackbox-exporter:v0.30.0`, `monitoring/blackbox/blackbox.yml`, module `http_2xx`): follows redirects, accepts 2xx and 3xx, checks the certificate. Job `blackbox` probes the 13 names of `rproxy/traefik/dynamic/routes-*.yml` (`qbt` is an alias of `qbittorrent` and is skipped). A new Traefik route needs a line in `monitoring/prometheus/prometheus.yml`. All 13 probes answered `probe_success=1` on first run. The earliest certificate had 67 days left.
 - **Valkey** (`oliver006/redis_exporter:v1.100.0`, job `valkey`): connects as ACL user `monitoring` to `valkey.kornoglab.fr:6379`. The user has no keys and no channels (`resetkeys resetchannels`) and the commands `-@all +ping +info +config|get +client|list +client|id +client|setinfo +client|setname +slowlog|get +latency|latest +hello`. `-@all` comes first because `info`, `config|get`, `client|list` and `slowlog|get` are in `@dangerous` or `@admin`, so the form `... -@dangerous` would remove them. Checked: `GET`, `SET`, `CONFIG SET` and `FLUSHALL` answer `NOPERM`. The role `valkey_server` now takes a user with `commands` instead of `key_prefix`. Applying restarted Valkey. Password: `VALKEY_PASSWORD_MONITORING` in `valkey/users.env`, copied to `REDIS_MONITORING_PASSWORD` in `monitoring/.env` by `monitoring/make-secrets.sh`.
 - **UPS** (`nut-exporter`, job `nut`, UniFi UPS `192.168.0.138:3493`, name `ups`; no login, no secret): metrics `network_ups_tools_*` (charge, runtime, load, voltages, `ups_status{flag}`). The ready-made exporters do not work against this server: `druggeri/nut_exporter` 3.3.0 sends `LIST CLIENT ups`, which the server rejects with `ERR INVALID-ARGUMENT`, and then waits until timeout. `hon95/prometheus-nut-exporter` 1.2.1 fails on the `OK ` prefix of the `VER` reply. So the service runs `monitoring/nut/nut_exporter.py` (standard library, about 70 lines, `LIST VAR` only) in a pinned `python:3.13.18-alpine`. **No UPS alert rules**, by the owner's decision: the NAS units and orisa already alert on power events.
-- **SNMP** (`prom/snmp-exporter:v0.31.0`, job `snmp`, module `synology`, auth `synology_v3`): `monitoring/snmp/snmp.yml` holds the `synology` module copied unchanged from the v0.31.0 release file and our own SNMPv3 auth (user `monitoring`, authPriv, SHA and AES). The passwords come from `SNMP_AUTH_PASSWORD` and `SNMP_PRIV_PASSWORD` in `monitoring/.env` (random, made by `monitoring/make-secrets.sh`, expanded by `--config.expand-environment-variables`). **Not live yet**: see below.
+- **SNMP** (`prom/snmp-exporter:v0.31.0`, job `snmp`, module `synology`, auth `synology_v3`): `monitoring/snmp/snmp.yml` holds the `synology` module copied unchanged from the v0.31.0 release file and our own SNMPv3 auth (user `monitoring`, authPriv, SHA and AES). The passwords come from `SNMP_AUTH_PASSWORD` and `SNMP_PRIV_PASSWORD` in `monitoring/.env` (random, made by `monitoring/make-secrets.sh`, expanded by `--config.expand-environment-variables`). Live since 2026-12-18 on ymir and drogo. Job `snmp` asks for the modules `synology` and `ucd_memory` (the second one copied unchanged from the same release file). Synology's `memUtilization` is not used: it equals memory used without cache on ymir (8 for 8.8 % computed), but drogo does not answer it.
 
-### [OWNER] SNMP on the NAS units
+### SNMP on the NAS units (done 2026-12-18)
+
+The owner enabled SNMPv3 on both units. The steps are kept for a rebuilt NAS.
 
 Checked read-only on 2026-12-18: on ymir (`192.168.0.54`) and drogo (`192.168.0.44`) `snmpd` runs but listens on `127.0.0.1:161` only (`udp:127.0.0.1:161,tcp:127.0.0.1:161`), and SNMP v2c and v3 probes from the monitoring guest get no answer (the exporter logs `connection refused`). So SNMP is off for the LAN, and no default community is in use. On each NAS, in DSM:
 
@@ -72,9 +74,7 @@ Checked read-only on 2026-12-18: on ymir (`192.168.0.54`) and drogo (`192.168.0.
 2. User name `monitoring`. Protocol: SHA for authentication, AES for privacy. Authentication password and privacy password: the values of `SNMP_AUTH_PASSWORD` and `SNMP_PRIV_PASSWORD` in `monitoring/.env` (copy them from there, they are not shown anywhere else). Leave SNMPv1/v2c off.
 3. Control Panel > Security > Firewall: allow UDP 161 only from `192.168.0.27`.
 4. Check from the monitoring guest: Prometheus `http://prometheus.kornoglab.fr:9090/targets`, job `snmp`, both targets `UP`, and `raidStatus` returns a value.
-5. Then add `snmp` to the job list of the "Target down" rule in `monitoring/grafana/provisioning/alerting/rules.yml` (it is not in it now, so the two failing targets do not alert), and check the `memUtilization` value.
-
-Until then the three NAS rules have no data and stay quiet (`noDataState: OK`) and the `snmp` targets show `DOWN` in Prometheus.
+5. `snmp` is in the job list of the "Target down" rule.
 
 ## [OWNER] Before applying
 

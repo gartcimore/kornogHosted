@@ -26,7 +26,7 @@ groups:
       datasourceUid: prometheus
       model:
         refId: A
-        expr: 1 - up{job=~"node|traefik|loki|pve|postgres"}
+        expr: 1 - up{job=~"node|traefik|loki|pve|postgres|snmp"}
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -555,13 +555,13 @@ groups:
             params:
             - 55
   - uid: nas-memory
-    title: NAS memory above 90 %
+    title: NAS memory above 85 %
     condition: C
     for: 10m
     noDataState: OK
     execErrState: Error
     annotations:
-      summary: Memory of {{ $labels.host }} is {{ printf "%.0f" $values.B }} % used (Synology memUtilization).
+      summary: Memory of {{ $labels.host }} is {{ printf "%.0f" $values.B }} % used, without buffers and cache.
     labels:
       severity: warning
     data:
@@ -572,7 +572,7 @@ groups:
       datasourceUid: prometheus
       model:
         refId: A
-        expr: memUtilization
+        expr: 100 * (memTotalReal - memAvailReal - memBuffer - memCached) / memTotalReal
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -595,4 +595,4 @@ groups:
         - evaluator:
             type: gt
             params:
-            - 90
+            - 85
