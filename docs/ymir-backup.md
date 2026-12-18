@@ -8,8 +8,8 @@ Related: [orisa-proxmox-setup.md](orisa-proxmox-setup.md) (section 6 storage and
 
 Status legend: [x] done, [ ] to do.
 
-- [ ] Drive bought, formatted and initialised in DSM
-- [ ] Hyper Backup task created (section 2) and first backup done
+- [x] Drive bought, formatted and initialised in DSM (2026-12-18, shared folder `usbshare1`)
+- [x] Hyper Backup task `ymir-usb` created and first backup done (2026-12-18 12:10, 239.92 GB, sources `data` subfolders `containers`, `parr_backup`, `postgres_backup`, plus `homes` and `proxmox-backup`; no encryption, no schedule, `docker` left out)
 - [ ] First restore test done (section 5)
 - [ ] Host config tar on Ymir (section 1.3)
 - [ ] Freshness alert (section 4.3)
