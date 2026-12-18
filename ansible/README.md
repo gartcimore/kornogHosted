@@ -100,7 +100,7 @@ Change `acme/` or `host_vars/ymir.yml`, run the same command again. Then `docker
 1. Pick an address and VMID (convention: VMID is `1` + last octet) and record it in `docs/ip-inventory.md`.
 2. Add the host under `guests:` in `inventory/hosts.yml`.
 3. Create `host_vars/<name>.yml` from `host_vars/rproxy.yml`.
-4. `ansible-playbook site.yml -K --limit orisa,<name>`, then the access play as root for the new guest (`--limit <name> --tags access -e guest_connect_user=root`, guide section 7i), then a normal run.
+4. `ansible-playbook site.yml -K --limit orisa,<name>`. One run is enough: `lxc_guest` creates only the guests named in `--limit` (and never one whose `lxc.create` is `false`), and the access play falls back to root when the admin login is refused, creates `gart`, then switches back to `gart` for the later plays.
 5. A guest with native services and no Docker (like `db`): also add it under `native_guests:` in the inventory and give it its own play or role in `site.yml`. Docker and compose stacks run only on `guests:!native_guests`.
 
 ## Limits (read before relying on it)
