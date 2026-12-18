@@ -18,6 +18,9 @@ and look in the UniFi client list. A device with a hand-set static IP does not a
 | `.1` | UniFi Cloud Gateway | gateway, DNS | static | UniFi Local DNS holds the `*.kornoglab.fr` A records | ? |
 | `.2` | SLZB-06 (Thread / Bluetooth) | Zigbee/Thread coordinator | UniFi fixed IP | MAC suffix `69:b7` | ? |
 | `.10` | SLZB-MR3 | Zigbee coordinator | UniFi fixed IP | MAC suffix `8b:f7`. Used by zigbee2mqtt over TCP | ? |
+| `.11` | `orisa2` (old NIC of orisa) | none, offline | UniFi fixed IP | Stale reservation, MAC suffix `91:c9` (UniFi audit 2026-12-18). Candidate for removal | - |
+| `.35` | HP528282 (printer) | printer | UniFi fixed IP | Offline at the audit (2026-12-18) | ? |
+| `.60` | unnamed client | ? | UniFi fixed IP | Offline at the audit (2026-12-18), identify or remove | ? |
 | `.12` | `orisa` | Proxmox VE host | static in `/etc/network/interfaces` + UniFi fixed IP | `orisa.kornoglab.fr`. See [orisa-proxmox-setup.md](orisa-proxmox-setup.md) | rack 7+8 (LACP bond) |
 | `.14` | APsystems ECU (monitoring) | solar monitoring, wired | UniFi fixed IP | | ? |
 | `.15` | APsystems ECU (monitoring) | solar monitoring, Wi-Fi | UniFi fixed IP | same function as `.14` on its Wi-Fi interface | Wi-Fi |
@@ -31,6 +34,14 @@ and look in the UniFi client list. A device with a hand-set static IP does not a
 | `.190` | Shelly Pro 3EM | energy meter | UniFi fixed IP | MAC suffix `66:64` | ? |
 
 "Switch port" names the switch and port(s) as shown in UniFi: `rack` is the 16-port rack switch (section below). `?` means not recorded yet, fill it in when you next look. A bonded device uses two ports and is listed with both.
+
+### UniFi audit, 2026-12-18 (read through the UniFi API)
+
+- **Zigbee coordinators:** UniFi holds the fixed IPs of the SLZB-06 and the SLZB-MR3 on the `192.168.6.x` network (`192.168.6.2` and `192.168.6.10`), not `192.168.0.2` and `192.168.0.10` as listed above. Zigbee2MQTT on Ymir and the planned `zigbee` guest use `192.168.0.10:6638`. **Check on migration day which address the coordinator really answers on** before relying on the config (the audit read reservations, not live traffic).
+- **WLED:** two offline reservations on `192.168.6.3` and `192.168.6.4`.
+- **Removed:** a stale reservation of an old pachimari NIC (MAC suffix `fd:6d`) on `192.168.0.22`, jellyfin's static address, could have clashed with jellyfin (removed 2026-12-18).
+- **DNS:** 21 static records, all under `kornoglab.fr`. Every web name points to rproxy `.21`; `db` `.26`, `prometheus` and `loki` `.27`, `valkey` `.29`, `orisa` `.12`, `heimdall` `.20`, `drogo` `.44`, `ymir` and `z2m` `.54` (z2m stays on Ymir until the migration).
+- Guests have no UniFi reservation: their addresses are static in the LXC config.
 
 ## Guests on orisa
 
