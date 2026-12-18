@@ -23,7 +23,7 @@ Sizes are `du` of the `data` share and of the `proxmox-backup` share on Ymir, as
 
 | Path on Ymir | Why | Size | How it is made |
 |---|---|---|---|
-| `data/parr_backup` | Backups of the `parr` stack. Content not inspected, see the overlap note below | 21 GB | `parr/backup.sh` or by hand (unknown which) |
+| `data/parr_backup` | Last snapshot of the old `parr` stack, see 1.6 | 3.5 GB | `parr/backup.sh` or by hand (unknown which) |
 | `data/containers` | Docker volumes of the Ymir stacks: `acme-data` (ACME account key and issued certificate), `speedtest`, `core-keeper` (world), `librespeed`, and `zigbee2mqtt` (kept as a rollback copy until the Ymir container is retired) | 694 MB | live files of running containers. Copied while the containers run, which is fine for these small, mostly idle data sets. SQLite files (`speedtest`) could be copied mid-write: accepted, see the shortcut below |
 | `data/postgres_backup` | Nightly `pg_dump` of the `db` guest (`globals.sql` and one `.dump` per database) | 168 KB | `postgres-backup.timer` in the `db` guest, 03:30 Paris. The folder is uid 100000, mode 0700, so Hyper Backup must run as the DSM system account (it does) |
 | `proxmox-backup` (separate share) | vzdump archives of all orisa guests (rproxy, jellyfin, arr, db, zigbee). Holds the guest-local state that is in no repo: Jellyfin library and users, *arr and Homarr settings | about 85 GB live (retention 7 daily, 4 weekly, 3 monthly) | Proxmox job `nightly-ymir`, 02:00 |
@@ -94,11 +94,9 @@ Restore: install Proxmox (same version family), extract the tar to a scratch fol
 | Guest state (Jellyfin library, *arr and Homarr settings, z2m devices, Postgres data) | not in the repo: `proxmox-backup` (vzdump) and `postgres_backup` on Ymir, and therefore on the USB drive |
 | DSM, UniFi, Home Assistant | not in the repo |
 
-### 1.6 Overlap: `parr_backup` against vzdump of the `arr` guest
+### 1.6 `parr_backup`
 
-`parr_backup` (21 GB) is much larger than the 1.3 GB of `arr` appdata, so it probably holds more than the current app configs (older heimdall copies, or media-related data). It is unknown and was not inspected. The vzdump of the `arr` guest already holds the live `/docker/appdata`, nightly, with 14 restore points.
-
-Recommendation: keep both in the first USB run (21 GB is cheap). [OWNER] then look inside once (`ls -la` and `du -sh *` on `data/parr_backup`). If it only repeats `/docker/appdata`, stop updating it and drop it from the USB task. If it holds something vzdump does not (for example heimdall's old state you still want), keep it. Do not delete it before that look.
+Inspected 2026-12-18: it held 12 full `tar.gz` snapshots of the old `parr` stack (2025-08-27 to 2026-10-21, 664 MB to 3.5 GB each, 21 GB in total) plus one unpacked copy. Nothing has written there since October: the `arr` guest's nightly vzdump now carries the live *arr state. Owner decision: keep only `parr_20261021_221648.tar.gz` (3.5 GB, last state of the old stack) and delete the rest. Done 2026-12-18. The deleted snapshots stay readable in the `ymir-usb` version of 2026-12-18 until it rotates out.
 
 ## 2. Tool choice and Hyper Backup settings
 
