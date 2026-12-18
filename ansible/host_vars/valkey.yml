@@ -20,3 +20,9 @@ ansible_host: "{{ lxc.ip }}"
 valkey_server_users:
   - name: paperless
     key_prefix: "paperless:"
+  # redis_exporter on the monitoring guest: no keys, no channels, only what it reads.
+  # `-@all` first because info, config|get, client|list and slowlog|get are in @dangerous
+  # or @admin and would otherwise be removed. hello and client|setinfo are sent by the
+  # client library on connect.
+  - name: monitoring
+    commands: "-@all +ping +info +config|get +client|list +client|id +client|setinfo +client|setname +slowlog|get +latency|latest +hello"

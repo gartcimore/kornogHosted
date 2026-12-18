@@ -8,7 +8,9 @@ valkey_server_maxmemory: 256mb
 # One VALKEY_PASSWORD_<NAME>=... line per user, made by paperless/make-secrets.sh.
 # Only the SHA-256 of each password goes to the guest.
 valkey_server_secrets_file: "{{ playbook_dir }}/../valkey/users.env"
-# Each entry: name, key_prefix (the user can only touch keys starting with it).
+# Each entry: name and key_prefix (the user can only touch keys starting with it), or
+# name and commands (an ACL command list, for example `-@all +ping`) for a user without
+# any key access, such as the monitoring exporter.
 # The default user is always disabled.
 valkey_server_users: []
 # Commands a broker user may run: everything except admin and dangerous commands,

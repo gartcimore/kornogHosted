@@ -1,0 +1,15 @@
+modules:
+  # Web names behind Traefik. Follows redirects (forward-auth sends to the login page),
+  # accepts 2xx and 3xx, checks the certificate and the name, IPv4 only.
+  http_2xx:
+    prober: http
+    timeout: 10s
+    http:
+      method: GET
+      follow_redirects: true
+      fail_if_not_ssl: true
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      valid_status_codes: [200, 201, 202, 203, 204, 205, 206, 300, 301, 302, 303, 304, 307, 308]
+      tls_config:
+        insecure_skip_verify: false
