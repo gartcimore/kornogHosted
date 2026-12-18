@@ -4,6 +4,9 @@
 # Zigbee2MQTT only. The SLZB-MR3 coordinator (192.168.0.10:6638) is reached over
 # TCP, so there is no device passthrough. Runbook: docs/zigbee2mqtt-migration.md.
 lxc:
+  # Not created until the migration (docs/zigbee2mqtt-migration.md). Set to
+  # true (or remove) on migration day, then run --limit orisa,zigbee.
+  create: false
   vmid: 124
   ip: 192.168.0.24
   cores: 1

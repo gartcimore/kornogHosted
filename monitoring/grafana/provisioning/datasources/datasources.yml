@@ -1,0 +1,17 @@
+apiVersion: 1
+# The datasources use the service names (DNS), never the guest address. If a
+# service moves to its own guest, only its DNS record changes.
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus.kornoglab.fr:9090
+    isDefault: true
+    editable: false
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki.kornoglab.fr:3100
+    editable: false

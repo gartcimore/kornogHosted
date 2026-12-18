@@ -1,0 +1,6 @@
+---
+# Restarts every container on the guest (no live-restore). See docs/monitoring.md.
+- name: Restart docker
+  ansible.builtin.service:
+    name: docker
+    state: restarted

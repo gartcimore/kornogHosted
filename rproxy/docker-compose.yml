@@ -18,9 +18,17 @@ services:
       - --entrypoints.websecure.http.aliasHeadersStrategy=delete
       - --log.level=INFO
       - --accesslog=true
+      # Prometheus metrics on their own entrypoint, scraped by the monitoring
+      # guest. Only /metrics is served there (no API, no dashboard).
+      - --entrypoints.metrics.address=:8082
+      - --metrics.prometheus=true
+      - --metrics.prometheus.entryPoint=metrics
+      - --metrics.prometheus.addRoutersLabels=true
     ports:
       - "80:80"
       - "443:443"
+      # Bound to the guest's LAN address only (not 0.0.0.0).
+      - "192.168.0.21:8082:8082"
     volumes:
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
       # Wildcard cert from the acme container, bind-mounted read-only from

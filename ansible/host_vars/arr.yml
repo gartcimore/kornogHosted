@@ -32,6 +32,10 @@ lxc:
 
 ansible_host: "{{ lxc.ip }}"
 
+# Tag the Docker logs with the container name (read by the alloy stack below).
+# Rewrites /etc/docker/daemon.json and restarts Docker: see docs/monitoring.md.
+docker_host_log_tag: true
+
 # The parr stack at a pinned commit, plus this repo's guest-specific files.
 # arr/.env is encrypted with git-secret; reveal it before running the playbook
 # (git secret reveal). It is copied with mode 0600.
@@ -46,3 +50,9 @@ compose_stacks:
       - src: "{{ playbook_dir }}/../arr/.env"
         dest: .env
         mode: "0600"
+  # Log agent: Docker JSON logs to Loki (loki.kornoglab.fr), no Docker socket.
+  - name: alloy
+    systemd_unit: alloy
+    files:
+      - { src: "{{ playbook_dir }}/../alloy/docker-compose.yml", dest: docker-compose.yml }
+      - { src: "{{ playbook_dir }}/../alloy/config.alloy", dest: config.alloy }

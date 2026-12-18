@@ -1,0 +1,60 @@
+// Docker container logs to Loki. Only the JSON log files are read.
+// Labels: host (guest name), container (the Docker `tag` option, set to the
+// container name by the docker_host role), container_id (always present),
+// stream (stdout or stderr).
+
+local.file_match "docker" {
+  path_targets = [{ "__path__" = "/var/lib/docker/containers/*/*-json.log", "host" = constants.hostname }]
+  sync_period  = "15s"
+}
+
+discovery.relabel "docker" {
+  targets = local.file_match.docker.targets
+
+  rule {
+    source_labels = ["__path__"]
+    regex         = ".*/containers/([0-9a-f]{12})[0-9a-f]*/.*-json\\.log"
+    target_label  = "container_id"
+  }
+}
+
+loki.source.file "docker" {
+  targets    = discovery.relabel.docker.output
+  forward_to = [loki.process.docker.receiver]
+}
+
+loki.process "docker" {
+  // {"log":"...","stream":"stdout","attrs":{"tag":"traefik"},"time":"..."}
+  stage.json {
+    expressions = { output = "log", stream = "stream", container = "attrs.tag", time = "time" }
+  }
+
+  stage.timestamp {
+    source = "time"
+    format = "RFC3339Nano"
+  }
+
+  stage.labels {
+    values = { stream = "", container = "" }
+  }
+
+  stage.label_drop {
+    values = ["filename"]
+  }
+
+  stage.static_labels {
+    values = { job = "docker" }
+  }
+
+  stage.output {
+    source = "output"
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki.kornoglab.fr:3100/loki/api/v1/push"
+  }
+}

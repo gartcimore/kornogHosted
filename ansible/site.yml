@@ -20,6 +20,23 @@
   hosts: guests
   gather_facts: false
   tasks:
+    # A guest that lxc_guest just created has only root (key copied from the
+    # host). Try the normal login first; if it is refused, use root for this
+    # play only, so one run of --limit orisa,<name> sets up a new guest.
+    - name: Use root on a new guest that has no admin user yet
+      when: guest_connect_user != 'root'
+      tags: [always]
+      block:
+        - name: Try the admin login
+          ansible.builtin.wait_for_connection:
+            timeout: 20
+      rescue:
+        - name: Fall back to root for the access play
+          ansible.builtin.set_fact:
+            guest_connect_user: root
+            guest_access_bootstrap: true
+        - name: Reconnect as root
+          ansible.builtin.meta: reset_connection
     - name: Wait for the guest to accept SSH
       ansible.builtin.wait_for_connection:
         timeout: 120
@@ -30,6 +47,16 @@
         apply:
           tags: [access]
       tags: [access]
+    # Back to the admin login for the later plays (root login may now be off).
+    - name: Return to the admin login after the bootstrap
+      when: guest_access_bootstrap | default(false)
+      tags: [always]
+      block:
+        - name: Admin login again
+          ansible.builtin.set_fact:
+            guest_connect_user: "{{ guest_admin_user | default('gart') }}"
+        - name: Reconnect as the admin user
+          ansible.builtin.meta: reset_connection
 
 - name: Guest software
   hosts: guests:!native_guests
@@ -65,6 +92,23 @@
         apply:
           tags: [postgres]
       tags: [postgres]
+
+# Metrics of orisa and every guest (native ones included), scraped by Prometheus on the
+# monitoring guest. Must be able to run on its own: --tags nodeexporter.
+- name: Node metrics
+  hosts: proxmox:guests
+  become: true
+  tasks:
+    - name: Wait for the guest to accept SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+      tags: [always]
+    - name: Node exporter
+      ansible.builtin.include_role:
+        name: node_exporter
+        apply:
+          tags: [nodeexporter]
+      tags: [nodeexporter]
 
 # Opt-in: never runs unless asked (`--tags ymir`), because it restarts the
 # containers on Ymir when a file changed. Needs `git secret reveal` first.

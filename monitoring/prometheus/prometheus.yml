@@ -1,0 +1,51 @@
+# Targets are written with their addresses: a guest's own DNS name points to
+# rproxy, not to the guest. `instance` is relabelled to the host name.
+global:
+  scrape_interval: 30s
+  scrape_timeout: 10s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: loki
+    static_configs:
+      - targets: ["loki:3100"]
+
+  # prometheus-node-exporter (apt, role node_exporter) on orisa and each guest.
+  # Add `zigbee` (192.168.0.24:9100) when that guest is created.
+  - job_name: node
+    static_configs:
+      - { targets: ["192.168.0.12:9100"], labels: { host: orisa } }
+      - { targets: ["192.168.0.21:9100"], labels: { host: rproxy } }
+      - { targets: ["192.168.0.22:9100"], labels: { host: jellyfin } }
+      - { targets: ["192.168.0.23:9100"], labels: { host: arr } }
+      - { targets: ["192.168.0.26:9100"], labels: { host: db } }
+      - { targets: ["192.168.0.27:9100"], labels: { host: monitoring } }
+    relabel_configs:
+      - source_labels: [host]
+        target_label: instance
+
+  # Traefik entrypoint `metrics` (rproxy/docker-compose.yml).
+  - job_name: traefik
+    static_configs:
+      - targets: ["192.168.0.21:8082"]
+        labels: { host: rproxy }
+
+  # Proxmox through pve-exporter: Prometheus asks the exporter, which reads the
+  # Proxmox API of the host given as `target`.
+  - job_name: pve
+    metrics_path: /pve
+    params:
+      cluster: ["1"]
+      node: ["1"]
+    static_configs:
+      - targets: ["192.168.0.12"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - target_label: __address__
+        replacement: pve-exporter:9221
+      - target_label: host
+        replacement: orisa

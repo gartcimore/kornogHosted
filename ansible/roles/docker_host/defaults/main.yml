@@ -13,3 +13,11 @@ docker_host_packages:
   - docker-compose-plugin
 
 docker_host_keyring: /etc/apt/keyrings/docker.asc
+
+# Write the container name into every Docker log line (log option `tag`, kept in
+# the json-file as attrs.tag), so the Alloy log agent can label lines by
+# container without the Docker socket. Off by default: when it is turned on for a
+# guest the role writes /etc/docker/daemon.json (the role then owns that file) and
+# restarts Docker, which restarts all containers of the guest. Only containers
+# created afterwards get the tag, so recreate the stacks once (docs/monitoring.md).
+docker_host_log_tag: false

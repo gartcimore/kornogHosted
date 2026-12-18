@@ -141,6 +141,17 @@
 - name: Apply the sshd change before the play goes on
   ansible.builtin.meta: flush_handlers
 
+# When the play connected as root (first run on a new guest) and root login is
+# now off, the check must use the admin user, or it would lock itself out.
+- name: Switch to the admin user after root login was turned off
+  when: guest_admin_lock_root | bool and guest_connect_user == 'root'
+  block:
+    - name: Connect as the admin user from now on
+      ansible.builtin.set_fact:
+        guest_connect_user: "{{ guest_admin_user }}"
+    - name: Reconnect
+      ansible.builtin.meta: reset_connection
+
 - name: The guest still answers
   ansible.builtin.wait_for_connection:
     timeout: 60

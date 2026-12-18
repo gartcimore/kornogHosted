@@ -12,8 +12,12 @@
   when: lxc_template not in lxc_guest_templates.stdout
   changed_when: true
 
+# Only the guests named in --limit are created (all of them without a limit),
+# and never a guest whose definition says `create: false` (kept for a later
+# migration, such as zigbee). `--limit orisa,monitoring` touches monitoring only.
 - name: Create and start each guest
   ansible.builtin.include_tasks: guest.yml
-  loop: "{{ groups['guests'] }}"
+  loop: "{{ groups['guests'] | select('in', query('inventory_hostnames', ansible_limit | default('all'))) | list }}"
   loop_control:
     loop_var: lxc_guest_name
+  when: hostvars[lxc_guest_name].lxc.create | default(true) | bool

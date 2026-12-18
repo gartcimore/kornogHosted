@@ -1,0 +1,3 @@
+# {{ ansible_managed }}
+# Arguments of prometheus-node-exporter (read by its systemd unit).
+ARGS="--web.listen-address={{ node_exporter_listen_address }}:{{ node_exporter_listen_port }}"

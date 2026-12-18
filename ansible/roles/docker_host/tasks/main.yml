@@ -52,3 +52,18 @@
     name: docker
     state: started
     enabled: true
+
+# Not applied when off, and turning it off does not remove an existing file.
+- name: Docker daemon log option tag
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  when: docker_host_log_tag | bool
+  notify: Restart docker
+
+# The restart must happen before the compose stacks are started or checked.
+- name: Run pending handlers
+  ansible.builtin.meta: flush_handlers
