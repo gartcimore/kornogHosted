@@ -43,8 +43,8 @@ and look in the UniFi client list. A device with a hand-set static IP does not a
 | `.25` | 125 | `auth` | Authelia, see [auth-and-hardening-plan.md](auth-and-hardening-plan.md) and [auth-monitoring-paperless-plan.md](auth-monitoring-paperless-plan.md) | planned, not created |
 | `.26` | 126 | `db` | shared PostgreSQL 17 (native, TLS), `db.kornoglab.fr` points here directly (UniFi A record, created). See [orisa-proxmox-setup.md](orisa-proxmox-setup.md) 7c | running |
 | `.27` | 127 | `monitoring` | Prometheus, Loki, Grafana in one compose stack. DNS names `prometheus.kornoglab.fr` and `loki.kornoglab.fr` point here directly, `grafana.kornoglab.fr` goes through Traefik. See [monitoring.md](monitoring.md) and [auth-monitoring-paperless-plan.md](auth-monitoring-paperless-plan.md) | defined in Ansible, not created until you apply it |
-| `.28` | 128 | `paperless` | Paperless-ngx, see [auth-monitoring-paperless-plan.md](auth-monitoring-paperless-plan.md) | planned, not created |
-| `.29` | 129 | `valkey` | shared Valkey (broker for Paperless), see [auth-monitoring-paperless-plan.md](auth-monitoring-paperless-plan.md) | planned, not created |
+| `.28` | 128 | `paperless` | Paperless-ngx (one container). `paperless.kornoglab.fr` goes through Traefik (UniFi A record to `.21`, created 2026-12-18). See [paperless.md](paperless.md) | defined in Ansible, not created until you apply it |
+| `.29` | 129 | `valkey` | shared Valkey (native Debian package), broker for Paperless. `valkey.kornoglab.fr` points here directly (UniFi A record, created 2026-12-18), port 6379, no TLS. See [paperless.md](paperless.md) | defined in Ansible, not created until you apply it |
 
 Guests have no switch port of their own: they are bridged behind orisa's bond (rack ports 7+8), so UniFi shows one of their MACs on those ports.
 

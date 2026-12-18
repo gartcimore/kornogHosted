@@ -23,6 +23,8 @@ scrape_configs:
       - { targets: ["192.168.0.23:9100"], labels: { host: arr } }
       - { targets: ["192.168.0.26:9100"], labels: { host: db } }
       - { targets: ["192.168.0.27:9100"], labels: { host: monitoring } }
+      - { targets: ["192.168.0.28:9100"], labels: { host: paperless } }
+      - { targets: ["192.168.0.29:9100"], labels: { host: valkey } }
     relabel_configs:
       - source_labels: [host]
         target_label: instance

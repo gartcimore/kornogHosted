@@ -1,0 +1,16 @@
+---
+# Native Valkey for the `valkey` guest (Debian 13 package, no Docker).
+# One ACL user per service, set per host in host_vars/valkey.yml.
+valkey_server_bind: "{{ lxc.ip }} 127.0.0.1"
+valkey_server_port: 6379
+valkey_server_maxmemory: 256mb
+# Passwords: plain-text file on the controller, never committed (git-secret).
+# One VALKEY_PASSWORD_<NAME>=... line per user, made by paperless/make-secrets.sh.
+# Only the SHA-256 of each password goes to the guest.
+valkey_server_secrets_file: "{{ playbook_dir }}/../valkey/users.env"
+# Each entry: name, key_prefix (the user can only touch keys starting with it).
+# The default user is always disabled.
+valkey_server_users: []
+# Commands a broker user may run: everything except admin and dangerous commands,
+# plus the few of those that client libraries use on connect.
+valkey_server_acl_commands: "+@all -@admin -@dangerous +info +client|setinfo +client|setname +client|id"

@@ -1,0 +1,52 @@
+---
+# Guest definition, read by the lxc_guest role on orisa. It is applied only
+# when the guest is created. Changing it later does not modify a running guest.
+# Paperless-ngx, one container. Plan: docs/auth-monitoring-paperless-plan.md
+# (Part 3). Runbook: docs/paperless.md.
+lxc:
+  vmid: 128
+  ip: 192.168.0.28
+  # A ceiling for OCR bursts, idle otherwise.
+  cores: 2
+  memory: 2048
+  swap: 512
+  disk_gb: 16
+  # db and rproxy 1, valkey 2. Needs both, so it starts after them.
+  startup_order: 3
+  pct_options:
+    # Only the Paperless folders of the Ymir data share (NFS, mounted on orisa).
+    # A bind mount, so vzdump skips it: back it up on Ymir (docs/ymir-backup.md).
+    # The folders media, consume and export must exist on Ymir before the guest starts.
+    mp0: /mnt/dataYmir/paperless,mp=/mnt/paperless
+  # Guest UID/GID 1000 is host 1000, so files written to Ymir are owned by 1000:1000
+  # (USERMAP_UID/GID in paperless/docker-compose.yml). Needs "root:1000:1" in the
+  # host's /etc/subuid and /etc/subgid (proxmox_host role), as for arr.
+  raw_config:
+    - "lxc.idmap: u 0 100000 1000"
+    - "lxc.idmap: g 0 100000 1000"
+    - "lxc.idmap: u 1000 1000 1"
+    - "lxc.idmap: g 1000 1000 1"
+    - "lxc.idmap: u 1001 101001 64535"
+    - "lxc.idmap: g 1001 101001 64535"
+
+ansible_host: "{{ lxc.ip }}"
+
+# Tag the Docker logs with the container name (read by the alloy stack below).
+# Rewrites /etc/docker/daemon.json and restarts Docker: see docs/monitoring.md.
+docker_host_log_tag: true
+
+# Explicit files, not `src`: the secret file must not be copied world-readable.
+# paperless/.env is encrypted with git-secret: run `git secret reveal` before the
+# playbook, see paperless/make-secrets.sh.
+compose_stacks:
+  - name: paperless
+    systemd_unit: paperless
+    files:
+      - { src: "{{ playbook_dir }}/../paperless/docker-compose.yml", dest: docker-compose.yml }
+      - { src: "{{ playbook_dir }}/../paperless/.env", dest: .env, mode: "0600" }
+  # Log agent, same stack as on the other Docker guests.
+  - name: alloy
+    systemd_unit: alloy
+    files:
+      - { src: "{{ playbook_dir }}/../alloy/docker-compose.yml", dest: docker-compose.yml }
+      - { src: "{{ playbook_dir }}/../alloy/config.alloy", dest: config.alloy }

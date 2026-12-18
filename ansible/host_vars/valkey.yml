@@ -1,0 +1,22 @@
+---
+# Guest definition, read by the lxc_guest role on orisa. It is applied only
+# when the guest is created. Changing it later does not modify a running guest.
+# Shared Valkey broker, native (Debian 13 package, no Docker; group native_guests).
+# Plan: docs/auth-monitoring-paperless-plan.md (Part 3). Runbook: docs/paperless.md.
+lxc:
+  vmid: 129
+  ip: 192.168.0.29
+  cores: 1
+  memory: 512
+  swap: 0
+  disk_gb: 4
+  # db and rproxy 1, zigbee 2. Starts before paperless (3), which needs it.
+  startup_order: 2
+
+ansible_host: "{{ lxc.ip }}"
+
+# One ACL user per service. The key prefix must match the service's setting
+# (Paperless: PAPERLESS_REDIS_PREFIX in paperless/docker-compose.yml).
+valkey_server_users:
+  - name: paperless
+    key_prefix: "paperless:"

@@ -1,0 +1,54 @@
+# Paperless-ngx on the `paperless` guest (CT 128, 192.168.0.28), deployed to
+# /opt/paperless. Plan: docs/auth-monitoring-paperless-plan.md (Part 3).
+# Runbook: docs/paperless.md.
+#
+# One container. No Gotenberg, no Tika (no office files or emails), no broker
+# container: the broker is the shared Valkey guest (valkey.kornoglab.fr) and the
+# database is the `db` guest (PostgreSQL over TLS). Secrets are in .env
+# (git-secret, see paperless/make-secrets.sh).
+services:
+  paperless:
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.2
+    container_name: paperless
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    # .env holds PAPERLESS_SECRET_KEY, PAPERLESS_ADMIN_PASSWORD, PAPERLESS_DBPASS
+    # and PAPERLESS_REDIS (with the Valkey ACL password).
+    env_file: .env
+    environment:
+      PAPERLESS_URL: https://paperless.kornoglab.fr
+      PAPERLESS_TIME_ZONE: Europe/Paris
+      PAPERLESS_OCR_LANGUAGE: fra+eng
+      # English is in the image; this adds French.
+      PAPERLESS_OCR_LANGUAGES: fra
+      PAPERLESS_ADMIN_USER: admin
+      # Same owner as on Ymir (guest uid/gid 1000 is host 1000, see host_vars/paperless.yml).
+      USERMAP_UID: "1000"
+      USERMAP_GID: "1000"
+      # Database: the db guest only accepts TLS. Its certificate is the Let's Encrypt
+      # wildcard, so the system trust store verifies it, name included.
+      PAPERLESS_DBENGINE: postgresql
+      PAPERLESS_DBHOST: db.kornoglab.fr
+      PAPERLESS_DBNAME: paperless
+      PAPERLESS_DBUSER: paperless
+      PAPERLESS_DB_OPTIONS: "sslmode=verify-full,sslrootcert=system"
+      # Broker: keys limited to this prefix by the Valkey ACL (role valkey_server).
+      PAPERLESS_REDIS_PREFIX: "paperless:"
+      # The consume folder is on NFS and is written over SMB: no inotify there.
+      PAPERLESS_CONSUMER_POLLING_INTERVAL: "30"
+      PAPERLESS_CONSUMER_RECURSIVE: "true"
+      # Sized for a 2 GB guest.
+      PAPERLESS_WEBSERVER_WORKERS: "1"
+      PAPERLESS_TASK_WORKERS: "1"
+      PAPERLESS_THREADS_PER_WORKER: "2"
+    volumes:
+      # Search index, classifier and thumbnails: local disk.
+      - data:/usr/src/paperless/data
+      # Ymir, through the bind mount of the guest (mp0).
+      - /mnt/paperless/media:/usr/src/paperless/media
+      - /mnt/paperless/consume:/usr/src/paperless/consume
+      - /mnt/paperless/export:/usr/src/paperless/export
+
+volumes:
+  data:

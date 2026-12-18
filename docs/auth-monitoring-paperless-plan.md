@@ -1,6 +1,6 @@
 # Plan: Authelia (Traefik only), monitoring stack, Paperless
 
-Status: **planned 2026-11-25, nothing built or applied.** Updated 2026-12-18: **Part 2 (monitoring) is written as code and checked offline, not applied** (branch `feat/monitoring`, runbook in [monitoring.md](monitoring.md)). Paperless is built first and on its own (it needs neither Authelia nor monitoring), and its backup prerequisite now builds on the Ymir USB backup. This plan narrows [auth-and-hardening-plan.md](auth-and-hardening-plan.md) and picks three services from [potential-services.md](potential-services.md). Every command and setting below is a proposal to check, not something tested here.
+Status: **planned 2026-11-25.** Update 2026-12-18: **Part 3 (Paperless and the shared Valkey guest) is written as code on branch `feat/paperless`, not applied** (runbook in [paperless.md](paperless.md)). DNS records `paperless` and `valkey` and the Ymir folders `data/paperless/{media,consume,export}` exist. Final sizing differs from the Guest section below (2 cores, 2 GB RAM, start order 3, Valkey from the Debian package, DB TLS `verify-full`, Paperless 3.6.2). Earlier status: Updated 2026-12-18: **Part 2 (monitoring) is written as code and checked offline, not applied** (branch `feat/monitoring`, runbook in [monitoring.md](monitoring.md)). Paperless is built first and on its own (it needs neither Authelia nor monitoring), and its backup prerequisite now builds on the Ymir USB backup. This plan narrows [auth-and-hardening-plan.md](auth-and-hardening-plan.md) and picks three services from [potential-services.md](potential-services.md). Every command and setting below is a proposal to check, not something tested here.
 
 ## Decisions taken
 
@@ -150,7 +150,7 @@ Ymir now has a backup: Hyper Backup task `ymir-usb` to an external USB drive, ru
 - Optional off-site copy: drogo already sends its shares to Amazon S3 weekly (task `S3 1`). If the daily copy lands in a drogo share that `S3 1` covers, the documents get an off-site cloud copy too.
 
 ### Guest
-- LXC `paperless`, VMID 128, `192.168.0.28`, 4 cores, 3 GB RAM, 512 MB swap, 16 GB local disk, start order 2. Docker plus `compose_stack`, stack in a new `paperless/` folder.
+- LXC `paperless`, VMID 128, `192.168.0.28`, 2 cores, 2 GB RAM, 512 MB swap, 16 GB local disk, start order 3 (decided 2026-12-18, replaces 4 cores, 3 GB, order 2). Docker plus `compose_stack`, stack in a new `paperless/` folder.
 - OCR is CPU-heavy at import and idle otherwise, so cores are shared in practice. 4 cores are a ceiling for bursts.
 
 ### Decisions (owner, 2026-12-18)

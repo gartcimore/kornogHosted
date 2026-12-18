@@ -27,6 +27,7 @@ Sizes are `du` of the `data` share and of the `proxmox-backup` share on Ymir, as
 | `data/containers` | Docker volumes of the Ymir stacks: `acme-data` (ACME account key and issued certificate), `speedtest`, `core-keeper` (world), `librespeed`, and `zigbee2mqtt` (kept as a rollback copy until the Ymir container is retired) | 694 MB | live files of running containers. Copied while the containers run, which is fine for these small, mostly idle data sets. SQLite files (`speedtest`) could be copied mid-write: accepted, see the shortcut below |
 | `data/postgres_backup` | Nightly `pg_dump` of the `db` guest (`globals.sql` and one `.dump` per database) | 168 KB | `postgres-backup.timer` in the `db` guest, 03:30 Paris. The folder is uid 100000, mode 0700, so Hyper Backup must run as the DSM system account (it does) |
 | `proxmox-backup` (separate share) | vzdump archives of all orisa guests (rproxy, jellyfin, arr, db, zigbee). Holds the guest-local state that is in no repo: Jellyfin library and users, *arr and Homarr settings | about 85 GB live (retention 7 daily, 4 weekly, 3 monthly) | Proxmox job `nightly-ymir`, 02:00 |
+| `data/paperless` (new, 2026-12-18) | Paperless documents (`media`), the `consume` folder and the `document_exporter` output (`export`). Irreplaceable: a scanned paper may be shredded. See [paperless.md](paperless.md) | grows with use | the `paperless` guest writes it. Ticked in the `ymir-usb` source list, and daily task `paperless-to-drogo` created (owner, 2026-12-18) |
 | `data/host-config` (new, section 1.3) | Proxmox host config of orisa, tiny | under 10 MB | to be created |
 | Home Assistant backups on Ymir (section 1.4) | Home Assistant already writes its automatic backups to the "Synology DSM: Ymir" location, keeping 5. The folder is set in the HA Synology DSM integration | unknown, see the owner step in 1.4 | Home Assistant automatic backup |
 | `homes` (DSM user home folders, `/volume1/homes`) | Owner decision 2026-12-03: the home folders are backed up. Personal files of the DSM users | unknown, measure with `du -sh /volume1/homes` before the first run | DSM users. Include the whole share. Exclude the `@eaDir` and `#recycle` folders (DSM thumbnails and trash) |
@@ -36,6 +37,11 @@ Sizes are `du` of the `data` share and of the `proxmox-backup` share on Ymir, as
 Target payload: about 110 GB. Any drive of 500 GB or more works. The USB drive keeps several versions, so leave room for growth: the nightly vzdump files change names, and every deleted archive stays in the backup until its version is rotated out. A 1 TB drive is comfortable.
 
 Shortcut: files of running containers are copied live, with no database dump. Fine for acme, speedtest and core-keeper. Upgrade (stop the container, or use the application's own export) if a real database ever lives in `containers`.
+
+[OWNER] Paperless (added 2026-12-18), in DSM, nothing here is done by the repo:
+1. [x] Hyper Backup > `ymir-usb` > Edit > Backup source: tick `data/paperless` (done 2026-12-18). The task ticks `data` subfolders one by one, a new folder is not picked up on its own.
+2. [x] Daily copy to drogo (done 2026-12-18): Hyper Backup task `paperless-to-drogo` on Ymir, source `data/paperless`, destination drogo `192.168.0.44` share `backup`, directory `ymir-paperless-to-drogo.hbk`, daily 05:00, Smart Recycle, integrity check weekly on Sunday (DSM offers weekly only), transfer and client-side encryption off. Covers a dead NAS or a deleted file, not a fire. The drogo share `backup` is not in the weekly S3 task (`S3 1` holds hassio, homes, music, photo): tick it there for an off-site copy of the documents.
+3. Restore of Paperless: [paperless.md](paperless.md), "Restore".
 
 [OWNER] Other shares may exist on Ymir (DSM > Control Panel > Shared Folder). List them and add any that hold irreplaceable data (for example photos or documents) to the table before the first run. `homes` is already in the table.
 

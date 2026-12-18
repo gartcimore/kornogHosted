@@ -1,0 +1,19 @@
+# {{ ansible_managed }}
+# LAN only, no TLS (see docs/paperless.md). The unit starts it with
+# --supervised systemd --daemonize no.
+bind {{ valkey_server_bind }}
+port {{ valkey_server_port }}
+protected-mode yes
+aclfile /etc/valkey/users.acl
+dir /var/lib/valkey
+logfile /var/log/valkey/valkey-server.log
+loglevel notice
+databases 16
+hide-user-data-from-log yes
+
+# Persistence: append-only file, fsync every second. A broker must not drop
+# queued tasks, so no eviction: writes fail when the limit is reached.
+appendonly yes
+appendfsync everysec
+maxmemory {{ valkey_server_maxmemory }}
+maxmemory-policy noeviction
