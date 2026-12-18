@@ -25,6 +25,19 @@
   loop: "{{ postgres_server_services | subelements('clients', skip_missing=True) }}"
   loop_control:
     label: "{{ item.0.name }}"
+- name: Reader roles are plain identifiers and their databases exist in the service list
+  ansible.builtin.assert:
+    that:
+      - item.name is match('^[a-z][a-z0-9_]*$')
+      - item.name not in (postgres_server_services | map(attribute='name') | list)
+      - (item.databases | default([])) is subset(postgres_server_services | map(attribute='name') | list)
+      - (item.member_of | default([])) is subset(['pg_monitor', 'pg_read_all_stats', 'pg_read_all_settings'])
+      - item.clients | default([]) | select('match', '^((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])$') | list | length == (item.clients | default([]) | length)
+    quiet: true
+    fail_msg: "Invalid reader role {{ item.name | default('?') }} (see postgres_server_readers in defaults/main.yml)."
+  loop: "{{ postgres_server_readers }}"
+  loop_control:
+    label: "{{ item.name }}"
 - name: Services without a client address get no network access
   ansible.builtin.debug:
     msg: >-
@@ -54,7 +67,7 @@
   ansible.builtin.set_fact:
     postgres_server_missing: >-
       {%- set out = [] -%}
-      {%- for s in postgres_server_services -%}
+      {%- for s in postgres_server_services + postgres_server_readers -%}
       {%- if not lookup('ansible.builtin.ini', 'PG_PASSWORD_' ~ (s.name | upper) ~ ' type=properties file=' ~ postgres_server_secrets_file, default='') -%}
       {%- set _ = out.append(s.name) -%}
       {%- endif -%}

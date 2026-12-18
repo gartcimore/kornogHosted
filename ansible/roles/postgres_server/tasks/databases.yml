@@ -46,3 +46,90 @@
   loop: "{{ postgres_server_services }}"
   loop_control:
     label: "{{ item.name }}"
+- name: Reader roles (login only, never superusers)
+  community.postgresql.postgresql_user:
+    name: "{{ item.name }}"
+    password: "{{ lookup('ansible.builtin.ini', 'PG_PASSWORD_' ~ (item.name | upper) ~ ' type=properties file=' ~ postgres_server_secrets_file) }}"
+    role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE
+    login_user: postgres
+    login_unix_socket: /var/run/postgresql
+  become: true
+  become_user: postgres
+  loop: "{{ postgres_server_readers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+  diff: false
+- name: Reader roles join their built-in roles
+  community.postgresql.postgresql_membership:
+    group: "{{ item.1 }}"
+    target_roles: "{{ item.0.name }}"
+    state: present
+    login_user: postgres
+    login_unix_socket: /var/run/postgresql
+  become: true
+  become_user: postgres
+  loop: "{{ postgres_server_readers | subelements('member_of', skip_missing=True) }}"
+  loop_control:
+    label: "{{ item.0.name }} in {{ item.1 }}"
+- name: Reader roles may connect to their databases
+  community.postgresql.postgresql_privs:
+    type: database
+    objs: "{{ item.1 }}"
+    roles: "{{ item.0.name }}"
+    privs: CONNECT
+    login_db: "{{ item.1 }}"
+    login_user: postgres
+    login_unix_socket: /var/run/postgresql
+  become: true
+  become_user: postgres
+  loop: "{{ postgres_server_readers | subelements('databases', skip_missing=True) }}"
+  loop_control:
+    label: "{{ item.0.name }} on {{ item.1 }}"
+- name: Reader roles use the public schema
+  community.postgresql.postgresql_privs:
+    type: schema
+    objs: public
+    roles: "{{ item.0.name }}"
+    privs: USAGE
+    login_db: "{{ item.1 }}"
+    login_user: postgres
+    login_unix_socket: /var/run/postgresql
+  become: true
+  become_user: postgres
+  loop: "{{ postgres_server_readers | subelements('databases', skip_missing=True) }}"
+  loop_control:
+    label: "{{ item.0.name }} on {{ item.1 }}"
+- name: Reader roles read the existing tables
+  community.postgresql.postgresql_privs:
+    type: table
+    objs: ALL_IN_SCHEMA
+    schema: public
+    roles: "{{ item.0.name }}"
+    privs: SELECT
+    login_db: "{{ item.1 }}"
+    login_user: postgres
+    login_unix_socket: /var/run/postgresql
+  become: true
+  become_user: postgres
+  loop: "{{ postgres_server_readers | subelements('databases', skip_missing=True) }}"
+  loop_control:
+    label: "{{ item.0.name }} on {{ item.1 }}"
+# Tables the service creates later (migrations) are readable too. The database owner
+# is the role named like the database.
+- name: Reader roles read future tables
+  community.postgresql.postgresql_privs:
+    type: default_privs
+    objs: TABLES
+    schema: public
+    target_roles: "{{ item.1 }}"
+    roles: "{{ item.0.name }}"
+    privs: SELECT
+    login_db: "{{ item.1 }}"
+    login_user: postgres
+    login_unix_socket: /var/run/postgresql
+  become: true
+  become_user: postgres
+  loop: "{{ postgres_server_readers | subelements('databases', skip_missing=True) }}"
+  loop_control:
+    label: "{{ item.0.name }} on {{ item.1 }}"

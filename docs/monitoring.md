@@ -1,13 +1,13 @@
 # Monitoring: runbook
 
-Prometheus, Loki and Grafana on the `monitoring` guest (CT 127, `192.168.0.27`), built from the repo. Plan and decisions: [auth-monitoring-paperless-plan.md](auth-monitoring-paperless-plan.md), Part 2. **Status: written and checked offline (2026-12-18). Nothing has been applied to the lab.** Steps marked [OWNER] are done by you.
+Prometheus, Loki and Grafana on the `monitoring` guest (CT 127, `192.168.0.27`), built from the repo. Plan and decisions: [auth-monitoring-paperless-plan.md](auth-monitoring-paperless-plan.md), Part 2. **Status: written and checked offline (2026-12-18). The stack runs on the lab; the PostgreSQL part was applied and checked on 2026-12-18 (see "PostgreSQL monitoring").** Steps marked [OWNER] are done by you.
 
 ## What is built
 
 | Part | Where | What it does |
 |---|---|---|
 | Guest `monitoring` | `ansible/host_vars/monitoring.yml` | LXC 127, 2 cores, 3 GB RAM, 512 MB swap, 40 GB local disk, start order 4. Docker host like `rproxy` |
-| Stack `monitoring` | `monitoring/` | Prometheus (15 days), Loki (14 days), Grafana, `pve-exporter`. Images are pinned in `monitoring/docker-compose.yml`. Data is in Docker volumes on the guest's disk |
+| Stack `monitoring` | `monitoring/` | Prometheus (15 days), Loki (14 days), Grafana, `pve-exporter`, `postgres-exporter`. Images are pinned in `monitoring/docker-compose.yml`. Data is in Docker volumes on the guest's disk |
 | Stack `alloy` | `alloy/` | One log agent per Docker guest (`rproxy`, `jellyfin`, `arr`, and `monitoring` itself). Reads the Docker JSON log files, no Docker socket, pushes to `loki.kornoglab.fr:3100` |
 | Role `node_exporter` | `ansible/roles/node_exporter` | `prometheus-node-exporter` from apt on orisa and on every guest, listening on the host's LAN address, port 9100. Tag `nodeexporter` |
 | Docker log tag | role `docker_host`, variable `docker_host_log_tag` | Writes the container name into the Docker log files (see "Log tag and its restart" below) |
@@ -19,7 +19,7 @@ Prometheus and Loki have no Traefik route and no login. Anything on the LAN can 
 
 Scraped: orisa, `rproxy`, `jellyfin`, `arr`, `db`, `monitoring`, `paperless` and `valkey` (node metrics), Traefik, Loki, Prometheus itself, and Proxmox through `pve-exporter`. `zigbee` is not scraped because it is not created yet. Add `192.168.0.24:9100` to `monitoring/prometheus/prometheus.yml` when it is.
 
-Grafana is provisioned from files: datasources (Prometheus, Loki, by DNS name), three dashboards (`Nodes`, `Traefik`, `Docker logs`) and the alerting setup. Anonymous access is off. Grafana's own database can be lost without losing the setup.
+Grafana is provisioned from files: datasources (Prometheus, Loki, by DNS name, and `PostgreSQL paperless`), four dashboards (`Nodes`, `Traefik`, `Docker logs`, `PostgreSQL (db)`) and the alerting setup. Anonymous access is off. Grafana's own database can be lost without losing the setup.
 
 ## Alerts
 
@@ -27,14 +27,27 @@ All go to the Discord webhook already used by `nut` and `disk_alert`, through on
 
 | Rule | Fires when |
 |---|---|
-| Target down | a `node`, `traefik`, `loki` or `pve` target does not answer for 3 minutes |
+| Target down | a `node`, `traefik`, `loki`, `pve` or `postgres` target does not answer for 3 minutes |
 | Proxmox guest not running | `pve-exporter` reports an LXC guest as not running for 3 minutes |
 | Disk above 85 % | root filesystem of orisa or a guest, 10 minutes |
 | Memory above 90 % | 10 minutes |
 | Traefik 5xx above 5 % | share of 5xx answers per service, 5 minutes |
+| PostgreSQL not reachable | `pg_up` is 0 (the exporter cannot log in to `db`) for 3 minutes |
+| PostgreSQL connections above 80 % of max_connections | `pg_stat_activity_count` against `pg_settings_max_connections`, 5 minutes |
 | Certificate expires in under 14 days | `traefik_tls_certs_not_after`. No data also alerts, so a missing metric does not hide an expiring certificate |
 
 Not covered: "backup job failed". `pve-exporter` does not report vzdump results. Proxmox's own Discord notification for backups remains the path for that. `disk_alert` and `boot_alert` stay as they are: they work when monitoring is down.
+
+## PostgreSQL monitoring
+
+Applied 2026-12-18 (`--limit db --tags postgres`, then `--limit monitoring --tags stacks`).
+
+- **Role `monitoring` on `db`.** Login role, member of `pg_monitor`, allowed only from `192.168.0.27` over TLS (`pg_hba.conf`: databases `postgres` and `paperless`). Defined in `ansible/host_vars/db.yml` under `postgres_server_readers` (a list the `postgres_server` role reads next to `postgres_server_services`).
+- **Rights on `paperless`.** `CONNECT` on the database, `USAGE` on the `public` schema, `SELECT` on all its tables and, through default privileges for the role `paperless`, on tables created later by migrations. Chosen over `pg_read_all_data` because that role would also open `infisical` and `authelia` (and any future database). Within `paperless` the role can read every table, including Paperless's own user and mail-account tables: the datasource password is as sensitive as the Paperless data.
+- **postgres-exporter** (`v0.21.1`, compose service in `monitoring/`) connects to `db.kornoglab.fr:5432` with `sslmode=verify-full` against the container's system CA bundle (the Let's Encrypt wildcard). Prometheus job `postgres`, label `host=db`.
+- **Grafana datasource `PostgreSQL paperless`** (uid `postgres-paperless`), same role, `verify-full`. Dashboard `PostgreSQL (db)`: `pg_up`, connections against `max_connections`, size per database, transactions, and an SQL panel with Paperless documents added per month.
+- **Password.** One value, `PG_PASSWORD_MONITORING` in `postgres/db-passwords.env` (sets the role) and `PG_MONITORING_PASSWORD` in `monitoring/.env` (exporter and Grafana). `monitoring/make-secrets.sh` creates the first and copies it to the second. Both files are git-secret encrypted.
+- **Limit.** Check mode of the `postgres` tag stops at the reader role tasks, because the role does not exist yet. Run without `--check` the first time.
 
 ## [OWNER] Before applying
 

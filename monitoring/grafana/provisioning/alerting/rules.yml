@@ -26,7 +26,7 @@ groups:
       datasourceUid: prometheus
       model:
         refId: A
-        expr: 1 - up{job=~"node|traefik|loki|pve"}
+        expr: 1 - up{job=~"node|traefik|loki|pve|postgres"}
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -260,3 +260,87 @@ groups:
             type: lt
             params:
             - 14
+  - uid: postgres-down
+    title: PostgreSQL not reachable
+    condition: C
+    for: 3m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: postgres-exporter cannot connect to PostgreSQL on {{ $labels.host }}.
+    labels:
+      severity: warning
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: 1 - pg_up
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: postgres-connections-80
+    title: PostgreSQL connections above 80 % of max_connections
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: PostgreSQL on {{ $labels.host }} uses {{ printf "%.0f" $values.B }} % of max_connections.
+    labels:
+      severity: warning
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: 100 * sum by (host) (pg_stat_activity_count) / max by (host) (pg_settings_max_connections)
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 80

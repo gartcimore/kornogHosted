@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Creates the secret files of the monitoring stack, without ever displaying a secret:
 #   monitoring/.env     Grafana admin password and secret key (random), and the Discord
-#                       webhook URL copied from nut/discord.env
+#                       webhook URL copied from nut/discord.env, and the PostgreSQL
+#                       monitoring password copied from postgres/db-passwords.env
 #   monitoring/pve.env  the Proxmox API token of the read-only user (asked for, hidden)
 # Both are git-ignored and written with mode 600. Existing keys are never changed:
 # running it again only adds what is missing.
@@ -12,6 +13,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 env_file="$here/.env"
 pve_file="$here/pve.env"
 discord_file="$here/../nut/discord.env"
+pg_file="$here/../postgres/db-passwords.env"
 
 have() { [[ -f $1 ]] && grep -q "^$2=." "$1"; }
 random() { LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c "$1" || true; }
@@ -41,6 +43,19 @@ else
   [[ -n $url ]] || { echo "no DISCORD_WEBHOOK_URL in $discord_file" >&2; exit 1; }
   add "$env_file" DISCORD_WEBHOOK_URL "$url"
   echo "DISCORD_WEBHOOK_URL: copied from nut/discord.env"
+fi
+
+# Password of the PostgreSQL role `monitoring` (postgres_exporter and the Grafana
+# datasource). The source of truth is postgres/db-passwords.env, which the db guest
+# uses to set the role: created there if missing, then copied here.
+if have "$env_file" PG_MONITORING_PASSWORD; then
+  echo "PG_MONITORING_PASSWORD: already set, kept"
+else
+  "$here/../postgres/make-secrets.sh" --file "$pg_file" monitoring > /dev/null
+  pw=$(sed -n 's/^PG_PASSWORD_MONITORING=//p' "$pg_file" | head -n 1)
+  [[ -n $pw ]] || { echo "no PG_PASSWORD_MONITORING in $pg_file" >&2; exit 1; }
+  add "$env_file" PG_MONITORING_PASSWORD "$pw"
+  echo "PG_MONITORING_PASSWORD: copied from postgres/db-passwords.env"
 fi
 
 [[ -e $pve_file ]] || install -m 600 /dev/null "$pve_file"

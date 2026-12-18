@@ -47,6 +47,7 @@ compose_stacks:
       - { src: "{{ playbook_dir }}/../monitoring/grafana/dashboards/node.json", dest: grafana/dashboards/node.json }
       - { src: "{{ playbook_dir }}/../monitoring/grafana/dashboards/traefik.json", dest: grafana/dashboards/traefik.json }
       - { src: "{{ playbook_dir }}/../monitoring/grafana/dashboards/docker-logs.json", dest: grafana/dashboards/docker-logs.json }
+      - { src: "{{ playbook_dir }}/../monitoring/grafana/dashboards/postgres.json", dest: grafana/dashboards/postgres.json }
       - { src: "{{ playbook_dir }}/../monitoring/.env", dest: .env, mode: "0600" }
       - { src: "{{ playbook_dir }}/../monitoring/pve.env", dest: pve.env, mode: "0600" }
   # Log agent, same stack as on the other Docker guests.

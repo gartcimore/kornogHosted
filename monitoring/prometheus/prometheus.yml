@@ -35,6 +35,12 @@ scrape_configs:
       - targets: ["192.168.0.21:8082"]
         labels: { host: rproxy }
 
+  # postgres-exporter (compose service) reads the db guest over TLS.
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+        labels: { host: db }
+
   # Proxmox through pve-exporter: Prometheus asks the exporter, which reads the
   # Proxmox API of the host given as `target`.
   - job_name: pve

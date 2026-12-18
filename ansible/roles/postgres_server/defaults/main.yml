@@ -7,6 +7,14 @@ postgres_server_fqdn: db.kornoglab.fr
 # IPv4 addresses allowed to connect over TLS. An empty list creates the role and
 # database but opens no network access (a message names the service).
 postgres_server_services: []
+# Read-only login roles without a database of their own (monitoring). Each entry:
+#   name       role name, password PG_PASSWORD_<NAME> in the secrets file
+#   clients    IPv4 addresses allowed over TLS
+#   member_of  built-in roles to join, for example pg_monitor
+#   databases  names from postgres_server_services: the role gets CONNECT and
+#              read-only SELECT on the public schema (tables created later too).
+#              The role may also connect to the `postgres` database (statistics).
+postgres_server_readers: []
 # Sized for a 2 GB guest (see docs/orisa-proxmox-setup.md, section 7c).
 postgres_server_max_connections: 50
 postgres_server_shared_buffers: 256MB

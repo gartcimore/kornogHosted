@@ -15,3 +15,20 @@ datasources:
     access: proxy
     url: http://loki.kornoglab.fr:3100
     editable: false
+  # Read-only role `monitoring`: SELECT on the public schema of paperless only.
+  # The password comes from the Grafana container environment (.env).
+  - name: PostgreSQL paperless
+    uid: postgres-paperless
+    type: grafana-postgresql-datasource
+    access: proxy
+    url: db.kornoglab.fr:5432
+    user: monitoring
+    editable: false
+    jsonData:
+      database: paperless
+      sslmode: verify-full
+      postgresVersion: 1700
+      maxOpenConns: 2
+      maxIdleConns: 2
+    secureJsonData:
+      password: $PG_MONITORING_PASSWORD
