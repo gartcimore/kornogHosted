@@ -1,6 +1,6 @@
 # Plan: Authelia (Traefik only), monitoring stack, Paperless
 
-Status: **planned 2026-11-25, nothing built or applied.** This plan narrows [auth-and-hardening-plan.md](auth-and-hardening-plan.md) and picks three services from [potential-services.md](potential-services.md). Every command and setting below is a proposal to check, not something tested here.
+Status: **planned 2026-11-25, nothing built or applied.** Updated 2026-12-18: Paperless is built first and on its own (it needs neither Authelia nor monitoring), and its backup prerequisite now builds on the Ymir USB backup. This plan narrows [auth-and-hardening-plan.md](auth-and-hardening-plan.md) and picks three services from [potential-services.md](potential-services.md). Every command and setting below is a proposal to check, not something tested here.
 
 ## Decisions taken
 
@@ -24,7 +24,7 @@ Changes to existing guests: `db` (two new roles), `rproxy` (routes, one middlewa
 
 `.27` and `.28` were proposed for Valkey and Infisical in the shelved [valkey-infisical-plan.md](valkey-infisical-plan.md). That plan is shelved, so the addresses are reused. Update [ip-inventory.md](ip-inventory.md) in the same commit that creates each guest.
 
-RAM: the ceilings add up to 6.5 GB against about 8 GB available on orisa (2026-11-25 measurement). They are limits, not reservations, and real use will be lower. Re-measure with `free -m` on orisa after each guest.
+RAM: the ceilings add up to 6.5 GB. orisa has 12.7 GB with about 9 GB available (`free -m`, 2026-12-18; it was about 8 GB available on 2026-11-25). They are limits, not reservations, and real use will be lower. Re-measure with `free -m` on orisa after each guest.
 
 Start order: `db` and `rproxy` are 1, `jellyfin` 2, `arr` 3. `auth` and `paperless` need the database, so they start at 2 or later. `monitoring` starts last.
 
@@ -135,23 +135,13 @@ What it is about: Docker writes every container's output to files on the guest. 
 
 ## Part 3: Paperless-ngx with Gotenberg
 
-### Prerequisite: back up Ymir
-Ymir holds media, the vzdump backups of every guest, the database dumps, and soon the documents. It has no backup today.
+### Prerequisite: back up the documents (updated 2026-12-18)
 
-What Ymir is (DSM Storage Manager, seen 2026-11-25):
-- 2 x 10.9 TB HDD in one storage pool, Synology Hybrid RAID (SHR) with 1-drive fault tolerance. With two drives this is a mirror: one disk can fail without data loss. Two of the four bays are used.
-- One Btrfs volume of 10.5 TB, 5 TB used, 5.4 TB free.
-- Data scrubbing has never been run. A scrub reads all data and checks it against Btrfs checksums, so it finds silent corruption early. Schedule it (DSM > Storage Manager > Storage Pool > Data Scrubbing, monthly is common).
-- A mirror protects against one disk failing. It does not protect against deleting a file, ransomware, a bad write, the NAS dying, or fire and theft. That is what the backup is for.
+Ymir now has a backup: Hyper Backup task `ymir-usb` to an external USB drive, run by hand about once a month and kept away from the rack (see [ymir-backup.md](ymir-backup.md), first run 2026-12-18). That replaces the earlier Ymir-to-drogo decision of 2026-11-25. For Paperless this means:
 
-Decision (2026-11-25): back up Ymir to `drogo` now, and move `drogo` to another location in the long term.
-- Tool: Hyper Backup (DSM) from Ymir to drogo, scheduled, versioned. For the same-rack phase, the target can be a shared folder or a Hyper Backup Vault on drogo. For the later remote phase, use a target that works over a WAN link (rsync or Hyper Backup over the network, through a VPN such as UniFi's WireGuard, not an open port). Design the job so that only the destination address changes when drogo moves.
-- Until drogo moves, the backup covers disk or NAS failure and accidental deletion, not site loss: both NAS units are in the same rack on the same UPS. Say so in the guide, so nobody counts it as an off-site copy.
-- What to back up, in priority order: (1) `paperless` share, (2) `postgres_backup`, (3) `proxmox-backup` (guest backups), (4) other irreplaceable data on the `data` share (photos, personal files). Media that can be downloaded again (movies, series, music from the *arr stack) is the bulk of the 5 TB and the lowest priority. Check what is on the share before deciding.
-- Btrfs also allows snapshots on Ymir (Snapshot Replication), which protect against deletion and ransomware on the same NAS. Cheap complement, not a replacement.
-- drogo (DSM Storage Manager, seen 2026-11-25): 2 x 14.6 TB HDD, SHR with 1-drive fault tolerance (a mirror), one volume of 14.3 TB with 5.6 TB used (39 %), about 8.7 TB free. File system not visible in the screenshot. Ymir uses about 5 TB, so a full copy fits, with about 3.7 TB left for versions. Without the re-downloadable media the job is far smaller and keeps many more versions. drogo already holds 5.6 TB of its own data (the `arr` guest writes to its `data` share), so its free space is shared with that.
-- Open: the scope of the first job, which sets its size. Also a monthly scrub on drogo (same as Ymir).
-- Open: restoring. Do one test restore of a folder from drogo before trusting the job, same discipline as the `rproxy` and `db` restores.
+- **Add `data/paperless` to the `ymir-usb` source list** before the first real document is imported. The task ticks `data` subfolders one by one, so a new folder is not picked up on its own.
+- **A monthly USB run is too far apart for documents.** A paper you scan and then shred exists only in Paperless until the next run. Add a small daily Hyper Backup task on Ymir for `data/paperless` only (media plus the `document_exporter` output) to drogo, the mirror image of the drogo-to-Ymir `homes` task created 2026-12-18. drogo is in the same rack, so this covers a dead NAS or a deleted file, not a fire. The USB drive stays the off-site copy.
+- Optional off-site copy: drogo already sends its shares to Amazon S3 weekly (task `S3 1`). If the daily copy lands in a drogo share that `S3 1` covers, the documents get an off-site cloud copy too.
 
 ### Guest
 - LXC `paperless`, VMID 128, `192.168.0.28`, 4 cores, 3 GB RAM, 512 MB swap, 16 GB local disk, start order 2. Docker plus `compose_stack`, stack in a new `paperless/` folder.
