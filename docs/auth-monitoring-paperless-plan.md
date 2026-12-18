@@ -18,7 +18,8 @@ Confirmed 2026-11-25: protection starts with the Traefik dashboard and the Prome
 |---|---|---|---|---|---|
 | `auth` | 125 / `.25` | Authelia (Docker) | 2 | 512 MB | 4 GB |
 | `monitoring` | 127 / `.27` | Prometheus, Loki, Grafana (Docker) | 4 | 3 GB | 40 GB |
-| `paperless` | 128 / `.28` | Paperless-ngx, Gotenberg, Tika, Redis (Docker) | 2 | 3 GB | 16 GB local, documents on Ymir |
+| `paperless` | 128 / `.28` | Paperless-ngx (Docker) | 3 | 2 GB | 16 GB local, documents on Ymir |
+| `valkey` | 129 / `.29` | shared Valkey (broker for Paperless, reusable by later services) | 2 | 512 MB | 4 GB |
 
 Changes to existing guests: `db` (two new roles), `rproxy` (routes, one middleware, dashboard and metrics enabled), orisa host and the Docker guests (log and metrics agents).
 
@@ -147,12 +148,24 @@ Ymir now has a backup: Hyper Backup task `ymir-usb` to an external USB drive, ru
 - LXC `paperless`, VMID 128, `192.168.0.28`, 4 cores, 3 GB RAM, 512 MB swap, 16 GB local disk, start order 2. Docker plus `compose_stack`, stack in a new `paperless/` folder.
 - OCR is CPU-heavy at import and idle otherwise, so cores are shared in practice. 4 cores are a ceiling for bursts.
 
+### Decisions (owner, 2026-12-18)
+
+- **No Gotenberg and no Tika at first.** Paperless handles PDFs and images (scans, phone photos). Office files and emails are not imported. Add both containers later if needed (about 1 GB RAM more).
+- **Two ways in:** upload through the web page, and the consume folder on Ymir, reachable over SMB from a scanner or a phone app (share path to settle at build time, see Storage).
+- **Email import: off** (no mail account wired for it).
+- **Broker: a shared Valkey guest**, not a Redis container inside the stack, so later services can reuse it. This revives the Valkey half of the shelved [valkey-infisical-plan.md](valkey-infisical-plan.md); Infisical stays shelved. Address `.29` / VMID 129 (`.27` is now planned for monitoring). Cost of the choice: one more guest to keep up, and Paperless's task queue stops when that guest is down. Paperless does not lose documents then, uploads wait until Valkey is back.
+
 ### Containers
-- `paperless-ngx` (pinned tag).
-- `gotenberg` (PDF conversion of Office files and emails).
-- `tika` (text extraction for Office and email files). Needed together with Gotenberg for those formats. Skip both if you only scan PDFs and images, and add them later.
-- `redis` (or Valkey), private to the guest's compose network, no published port. Paperless needs a broker. The shared Valkey guest was shelved, so each stack carries its own.
-- Gotenberg and Tika have no authentication and are only on the compose network, never published.
+- `paperless-ngx` (pinned tag), the only container in the stack.
+- Broker: `PAPERLESS_REDIS=redis://paperless:<password>@valkey.kornoglab.fr:6379` (or `rediss://` with TLS, see the Valkey guest). One ACL user `paperless` limited to its own key prefix.
+
+### Valkey guest (`valkey`, `.29`, VMID 129)
+- LXC, 1 core, 512 MB RAM, 4 GB disk, start order 2 (before `paperless`, which is 3).
+- Valkey from the Debian 13 package if it exists there, else the official container (to check at build time).
+- Security as in the shelved plan: bind to the LAN address, protected mode, one ACL user per service with its own password (git-secret), default user disabled. TLS with the wildcard certificate is optional on a LAN-only broker; start without it to keep it simple, and use `rediss://` later if the hardening plan wants it.
+- Persistence: AOF on, `maxmemory` about 256 MB with `noeviction` (a broker must not drop queued tasks).
+- Backup: nightly vzdump like every guest. Contents are a task queue, losing them costs at most the tasks in flight.
+- DNS: `valkey.kornoglab.fr` to `192.168.0.29` directly (not through Traefik, it is not HTTP).
 
 ### Storage
 
