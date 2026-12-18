@@ -1,0 +1,19 @@
+# Grafana runs on the monitoring guest (CT 127, see ansible/host_vars/monitoring.yml).
+# It has its own login, no forward-auth. Prometheus and Loki have no route here:
+# they are reached directly at prometheus.kornoglab.fr:9090 and loki.kornoglab.fr:3100.
+# The file provider does not expand variables, so the domain is written out.
+# After editing, `ansible-playbook site.yml --limit rproxy --tags stacks` deploys it.
+
+http:
+  routers:
+    grafana:
+      rule: Host(`grafana.kornoglab.fr`)
+      entryPoints: [websecure]
+      tls: {}
+      service: grafana
+
+  services:
+    grafana:
+      loadBalancer:
+        servers:
+          - url: http://192.168.0.27:3000

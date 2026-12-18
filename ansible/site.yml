@@ -66,6 +66,23 @@
           tags: [postgres]
       tags: [postgres]
 
+# Metrics of orisa and every guest (native ones included), scraped by Prometheus on the
+# monitoring guest. Must be able to run on its own: --tags nodeexporter.
+- name: Node metrics
+  hosts: proxmox:guests
+  become: true
+  tasks:
+    - name: Wait for the guest to accept SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+      tags: [always]
+    - name: Node exporter
+      ansible.builtin.include_role:
+        name: node_exporter
+        apply:
+          tags: [nodeexporter]
+      tags: [nodeexporter]
+
 # Opt-in: never runs unless asked (`--tags ymir`), because it restarts the
 # containers on Ymir when a file changed. Needs `git secret reveal` first.
 - name: Stacks on Ymir (Synology DSM)

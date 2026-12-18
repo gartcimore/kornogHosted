@@ -1,0 +1,5 @@
+---
+# Host and guest metrics for Prometheus (monitoring guest), from the Debian package.
+# Listens on the address Ansible uses for the host (orisa .12, guests lxc.ip), LAN only.
+node_exporter_listen_address: "{{ ansible_host }}"
+node_exporter_listen_port: 9100

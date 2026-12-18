@@ -42,7 +42,7 @@ and look in the UniFi client list. A device with a hand-set static IP does not a
 | `.24` | 124 | `zigbee` | Zigbee2MQTT only (coordinator SLZB-MR3 `.10:6638` over TCP, broker on Home Assistant `.30`). Runbook: [zigbee2mqtt-migration.md](zigbee2mqtt-migration.md) | defined in Ansible, not created until the migration |
 | `.25` | 125 | `auth` | Authelia, see [auth-and-hardening-plan.md](auth-and-hardening-plan.md) and [auth-monitoring-paperless-plan.md](auth-monitoring-paperless-plan.md) | planned, not created |
 | `.26` | 126 | `db` | shared PostgreSQL 17 (native, TLS), `db.kornoglab.fr` points here directly (UniFi A record, created). See [orisa-proxmox-setup.md](orisa-proxmox-setup.md) 7c | running |
-| `.27` | 127 | `monitoring` | Prometheus, Loki, Grafana, see [auth-monitoring-paperless-plan.md](auth-monitoring-paperless-plan.md) | planned, not created |
+| `.27` | 127 | `monitoring` | Prometheus, Loki, Grafana in one compose stack. DNS names `prometheus.kornoglab.fr` and `loki.kornoglab.fr` point here directly, `grafana.kornoglab.fr` goes through Traefik. See [monitoring.md](monitoring.md) and [auth-monitoring-paperless-plan.md](auth-monitoring-paperless-plan.md) | defined in Ansible, not created until you apply it |
 | `.28` | 128 | `paperless` | Paperless-ngx, see [auth-monitoring-paperless-plan.md](auth-monitoring-paperless-plan.md) | planned, not created |
 | `.29` | 129 | `valkey` | shared Valkey (broker for Paperless), see [auth-monitoring-paperless-plan.md](auth-monitoring-paperless-plan.md) | planned, not created |
 

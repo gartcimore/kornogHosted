@@ -1,6 +1,6 @@
 # Plan: Authelia (Traefik only), monitoring stack, Paperless
 
-Status: **planned 2026-11-25, nothing built or applied.** Updated 2026-12-18: Paperless is built first and on its own (it needs neither Authelia nor monitoring), and its backup prerequisite now builds on the Ymir USB backup. This plan narrows [auth-and-hardening-plan.md](auth-and-hardening-plan.md) and picks three services from [potential-services.md](potential-services.md). Every command and setting below is a proposal to check, not something tested here.
+Status: **planned 2026-11-25, nothing built or applied.** Updated 2026-12-18: **Part 2 (monitoring) is written as code and checked offline, not applied** (branch `feat/monitoring`, runbook in [monitoring.md](monitoring.md)). Paperless is built first and on its own (it needs neither Authelia nor monitoring), and its backup prerequisite now builds on the Ymir USB backup. This plan narrows [auth-and-hardening-plan.md](auth-and-hardening-plan.md) and picks three services from [potential-services.md](potential-services.md). Every command and setting below is a proposal to check, not something tested here.
 
 ## Decisions taken
 
@@ -80,6 +80,8 @@ Use it for web UIs that have no login of their own, or whose login you do not tr
 ## Part 2: Monitoring (Grafana, Prometheus, Loki)
 
 ### Where it runs
+Status 2026-12-18: built as code, see [monitoring.md](monitoring.md). Differences from this text: node metrics come from `prometheus-node-exporter` (apt) on orisa and every guest, Alloy runs only as the Docker log agent, the alert rule for a failed backup job is left out (no metric for it), and `zigbee` and `auth`/`paperless` are scraped once they exist.
+
 Prometheus, Loki and Grafana go in the same guest, one Compose stack: they are deployed, upgraded and backed up together, and splitting them would add three guests and network hops for no gain at this scale.
 
 The real question is whether that guest belongs on orisa, because monitoring on orisa cannot report that orisa is down.

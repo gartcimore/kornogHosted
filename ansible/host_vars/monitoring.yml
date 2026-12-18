@@ -1,0 +1,57 @@
+---
+# Guest definition, read by the lxc_guest role on orisa. It is applied only
+# when the guest is created. Changing it later does not modify a running guest.
+# Prometheus, Loki and Grafana in one compose stack. Plan and rationale:
+# docs/auth-monitoring-paperless-plan.md (Part 2). Runbook: docs/monitoring.md.
+lxc:
+  vmid: 127
+  ip: 192.168.0.27
+  cores: 2
+  memory: 3072
+  swap: 512
+  # Prometheus (15 days) and Loki (14 days) data live in Docker volumes on this
+  # disk, never on NFS.
+  disk_gb: 40
+  # db and rproxy 1, jellyfin and zigbee 2, arr 3. Monitoring starts last.
+  startup_order: 4
+
+ansible_host: "{{ lxc.ip }}"
+
+# Tag the Docker logs with the container name (read by the alloy stack below).
+docker_host_log_tag: true
+
+# Explicit files, not `src`: the secret files must not be copied world-readable
+# by a directory copy. Secrets are encrypted with git-secret: run
+# `git secret reveal` before the playbook, see monitoring/make-secrets.sh.
+compose_stacks:
+  - name: monitoring
+    systemd_unit: monitoring
+    dirs:
+      - prometheus
+      - loki
+      - grafana
+      - grafana/provisioning
+      - grafana/provisioning/datasources
+      - grafana/provisioning/dashboards
+      - grafana/provisioning/alerting
+      - grafana/dashboards
+    files:
+      - { src: "{{ playbook_dir }}/../monitoring/docker-compose.yml", dest: docker-compose.yml }
+      - { src: "{{ playbook_dir }}/../monitoring/prometheus/prometheus.yml", dest: prometheus/prometheus.yml }
+      - { src: "{{ playbook_dir }}/../monitoring/loki/loki.yml", dest: loki/loki.yml }
+      - { src: "{{ playbook_dir }}/../monitoring/grafana/provisioning/datasources/datasources.yml", dest: grafana/provisioning/datasources/datasources.yml }
+      - { src: "{{ playbook_dir }}/../monitoring/grafana/provisioning/dashboards/dashboards.yml", dest: grafana/provisioning/dashboards/dashboards.yml }
+      - { src: "{{ playbook_dir }}/../monitoring/grafana/provisioning/alerting/contact-points.yml", dest: grafana/provisioning/alerting/contact-points.yml }
+      - { src: "{{ playbook_dir }}/../monitoring/grafana/provisioning/alerting/policies.yml", dest: grafana/provisioning/alerting/policies.yml }
+      - { src: "{{ playbook_dir }}/../monitoring/grafana/provisioning/alerting/rules.yml", dest: grafana/provisioning/alerting/rules.yml }
+      - { src: "{{ playbook_dir }}/../monitoring/grafana/dashboards/node.json", dest: grafana/dashboards/node.json }
+      - { src: "{{ playbook_dir }}/../monitoring/grafana/dashboards/traefik.json", dest: grafana/dashboards/traefik.json }
+      - { src: "{{ playbook_dir }}/../monitoring/grafana/dashboards/docker-logs.json", dest: grafana/dashboards/docker-logs.json }
+      - { src: "{{ playbook_dir }}/../monitoring/.env", dest: .env, mode: "0600" }
+      - { src: "{{ playbook_dir }}/../monitoring/pve.env", dest: pve.env, mode: "0600" }
+  # Log agent, same stack as on the other Docker guests.
+  - name: alloy
+    systemd_unit: alloy
+    files:
+      - { src: "{{ playbook_dir }}/../alloy/docker-compose.yml", dest: docker-compose.yml }
+      - { src: "{{ playbook_dir }}/../alloy/config.alloy", dest: config.alloy }

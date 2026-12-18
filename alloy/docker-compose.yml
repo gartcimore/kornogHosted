@@ -1,0 +1,24 @@
+# Log agent for a Docker guest, deployed to /opt/alloy. Reads the Docker JSON log
+# files only (no Docker socket) and pushes them to Loki. The same stack runs on
+# every Docker guest. The `host` label is the guest's host name.
+# Host network: the container gets the guest's host name, and Alloy's own HTTP
+# port stays on 127.0.0.1. Root is needed to read /var/lib/docker/containers.
+services:
+  alloy:
+    image: grafana/alloy:v1.23.0
+    container_name: alloy
+    restart: unless-stopped
+    network_mode: host
+    user: "0:0"
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - alloy-data:/var/lib/alloy/data
+
+volumes:
+  alloy-data:
