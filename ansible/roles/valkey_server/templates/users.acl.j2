@@ -1,5 +1,9 @@
 {# Valkey ACL files accept only `user` lines: no comments, so no ansible_managed header. #}
 user default off
 {% for u in valkey_server_users %}
+{% if u.key_prefix is defined %}
 user {{ u.name }} on #{{ lookup('ansible.builtin.ini', 'VALKEY_PASSWORD_' ~ (u.name | upper) ~ ' type=properties file=' ~ valkey_server_secrets_file) | hash('sha256') }} ~{{ u.key_prefix }}* &* {{ valkey_server_acl_commands }}
+{% else %}
+user {{ u.name }} on #{{ lookup('ansible.builtin.ini', 'VALKEY_PASSWORD_' ~ (u.name | upper) ~ ' type=properties file=' ~ valkey_server_secrets_file) | hash('sha256') }} resetkeys resetchannels {{ u.commands }}
+{% endif %}
 {% endfor %}

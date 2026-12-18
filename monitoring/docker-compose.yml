@@ -76,6 +76,57 @@ services:
       DATA_SOURCE_USER: monitoring
       DATA_SOURCE_PASS: ${PG_MONITORING_PASSWORD:?run monitoring/make-secrets.sh}
 
+  # Probes the web names behind Traefik from inside the LAN (module http_2xx).
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.30.0
+    container_name: blackbox-exporter
+    restart: unless-stopped
+    command: ["--config.file=/etc/blackbox_exporter/blackbox.yml"]
+    volumes:
+      - ./blackbox/blackbox.yml:/etc/blackbox_exporter/blackbox.yml:ro
+
+  # Valkey on `valkey` (192.168.0.29, no TLS) as the ACL user `monitoring`: no keys, only
+  # the read commands the exporter needs (ansible/host_vars/valkey.yml).
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.100.0
+    container_name: redis-exporter
+    restart: unless-stopped
+    environment:
+      REDIS_ADDR: redis://valkey.kornoglab.fr:6379
+      REDIS_USER: monitoring
+      REDIS_PASSWORD: ${REDIS_MONITORING_PASSWORD:?run monitoring/make-secrets.sh}
+
+  # UniFi UPS 2U (NUT server 192.168.0.138, UPS name `ups`). The server has login
+  # credentials off, so there is no secret. Read only, like the nut_client role on orisa.
+  # Our own small script: the ready-made NUT exporters do not work against this server,
+  # see the header of nut/nut_exporter.py.
+  nut-exporter:
+    image: python:3.13.18-alpine
+    container_name: nut-exporter
+    restart: unless-stopped
+    command: ["python", "/app/nut_exporter.py"]
+    environment:
+      NUT_SERVER: 192.168.0.138
+      NUT_PORT: "3493"
+      NUT_UPS: ups
+    volumes:
+      - ./nut/nut_exporter.py:/app/nut_exporter.py:ro
+
+  # Synology NAS units (ymir 192.168.0.54, drogo 192.168.0.44) over SNMPv3. Needs SNMP
+  # enabled on the NAS first: docs/monitoring.md, "SNMP on the NAS units".
+  snmp-exporter:
+    image: prom/snmp-exporter:v0.31.0
+    container_name: snmp-exporter
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/snmp_exporter/snmp.yml
+      - --config.expand-environment-variables
+    environment:
+      SNMP_AUTH_PASSWORD: ${SNMP_AUTH_PASSWORD:?run monitoring/make-secrets.sh}
+      SNMP_PRIV_PASSWORD: ${SNMP_PRIV_PASSWORD:?run monitoring/make-secrets.sh}
+    volumes:
+      - ./snmp/snmp.yml:/etc/snmp_exporter/snmp.yml:ro
+
 volumes:
   prometheus-data:
   loki-data:

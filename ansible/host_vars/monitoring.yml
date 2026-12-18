@@ -35,6 +35,9 @@ compose_stacks:
       - grafana/provisioning/dashboards
       - grafana/provisioning/alerting
       - grafana/dashboards
+      - blackbox
+      - snmp
+      - nut
     files:
       - { src: "{{ playbook_dir }}/../monitoring/docker-compose.yml", dest: docker-compose.yml }
       - { src: "{{ playbook_dir }}/../monitoring/prometheus/prometheus.yml", dest: prometheus/prometheus.yml }
@@ -48,6 +51,10 @@ compose_stacks:
       - { src: "{{ playbook_dir }}/../monitoring/grafana/dashboards/traefik.json", dest: grafana/dashboards/traefik.json }
       - { src: "{{ playbook_dir }}/../monitoring/grafana/dashboards/docker-logs.json", dest: grafana/dashboards/docker-logs.json }
       - { src: "{{ playbook_dir }}/../monitoring/grafana/dashboards/postgres.json", dest: grafana/dashboards/postgres.json }
+      - { src: "{{ playbook_dir }}/../monitoring/grafana/dashboards/exporters.json", dest: grafana/dashboards/exporters.json }
+      - { src: "{{ playbook_dir }}/../monitoring/blackbox/blackbox.yml", dest: blackbox/blackbox.yml }
+      - { src: "{{ playbook_dir }}/../monitoring/snmp/snmp.yml", dest: snmp/snmp.yml }
+      - { src: "{{ playbook_dir }}/../monitoring/nut/nut_exporter.py", dest: nut/nut_exporter.py }
       - { src: "{{ playbook_dir }}/../monitoring/.env", dest: .env, mode: "0600" }
       - { src: "{{ playbook_dir }}/../monitoring/pve.env", dest: pve.env, mode: "0600" }
   # Log agent, same stack as on the other Docker guests.

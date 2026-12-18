@@ -7,7 +7,7 @@ Prometheus, Loki and Grafana on the `monitoring` guest (CT 127, `192.168.0.27`),
 | Part | Where | What it does |
 |---|---|---|
 | Guest `monitoring` | `ansible/host_vars/monitoring.yml` | LXC 127, 2 cores, 3 GB RAM, 512 MB swap, 40 GB local disk, start order 4. Docker host like `rproxy` |
-| Stack `monitoring` | `monitoring/` | Prometheus (15 days), Loki (14 days), Grafana, `pve-exporter`, `postgres-exporter`. Images are pinned in `monitoring/docker-compose.yml`. Data is in Docker volumes on the guest's disk |
+| Stack `monitoring` | `monitoring/` | Prometheus (15 days), Loki (14 days), Grafana, `pve-exporter`, `postgres-exporter`, `blackbox-exporter`, `redis-exporter`, `nut-exporter` (own script), `snmp-exporter`. Images are pinned in `monitoring/docker-compose.yml`. Data is in Docker volumes on the guest's disk |
 | Stack `alloy` | `alloy/` | One log agent per Docker guest (`rproxy`, `jellyfin`, `arr`, and `monitoring` itself). Reads the Docker JSON log files, no Docker socket, pushes to `loki.kornoglab.fr:3100` |
 | Role `node_exporter` | `ansible/roles/node_exporter` | `prometheus-node-exporter` from apt on orisa and on every guest, listening on the host's LAN address, port 9100. Tag `nodeexporter` |
 | Docker log tag | role `docker_host`, variable `docker_host_log_tag` | Writes the container name into the Docker log files (see "Log tag and its restart" below) |
@@ -19,7 +19,7 @@ Prometheus and Loki have no Traefik route and no login. Anything on the LAN can 
 
 Scraped: orisa, `rproxy`, `jellyfin`, `arr`, `db`, `monitoring`, `paperless` and `valkey` (node metrics), Traefik, Loki, Prometheus itself, and Proxmox through `pve-exporter`. `zigbee` is not scraped because it is not created yet. Add `192.168.0.24:9100` to `monitoring/prometheus/prometheus.yml` when it is.
 
-Grafana is provisioned from files: datasources (Prometheus, Loki, by DNS name, and `PostgreSQL paperless`), four dashboards (`Nodes`, `Traefik`, `Docker logs`, `PostgreSQL (db)`) and the alerting setup. Anonymous access is off. Grafana's own database can be lost without losing the setup.
+Grafana is provisioned from files: datasources (Prometheus, Loki, by DNS name, and `PostgreSQL paperless`), five dashboards (`Nodes`, `Traefik`, `Docker logs`, `PostgreSQL (db)`, `Web, UPS, Valkey, NAS`) and the alerting setup. Anonymous access is off. Grafana's own database can be lost without losing the setup.
 
 ## Alerts
 
@@ -34,6 +34,12 @@ All go to the Discord webhook already used by `nut` and `disk_alert`, through on
 | Traefik 5xx above 5 % | share of 5xx answers per service, 5 minutes |
 | PostgreSQL not reachable | `pg_up` is 0 (the exporter cannot log in to `db`) for 3 minutes |
 | PostgreSQL connections above 80 % of max_connections | `pg_stat_activity_count` against `pg_settings_max_connections`, 5 minutes |
+| Web name does not answer | a blackbox probe of a `*.kornoglab.fr` name fails for 5 minutes (no answer, status outside 2xx/3xx after redirects, bad certificate) |
+| Web certificate expires in under 14 days | `probe_ssl_earliest_cert_expiry` of a probed name |
+| Valkey not reachable | `redis_up` is 0 for 3 minutes |
+| NAS volume or RAID not normal | `raidStatus` is not 1 (Synology: 1 normal) for 5 minutes. Needs SNMP, see below |
+| NAS disk temperature above 55 C | `diskTemperature`, 10 minutes. Needs SNMP |
+| NAS memory above 90 % | Synology `memUtilization`, 10 minutes. Needs SNMP. The meaning of this OID is taken from the module name, check the value once SNMP answers |
 | Certificate expires in under 14 days | `traefik_tls_certs_not_after`. No data also alerts, so a missing metric does not hide an expiring certificate |
 
 Not covered: "backup job failed". `pve-exporter` does not report vzdump results. Proxmox's own Discord notification for backups remains the path for that. `disk_alert` and `boot_alert` stay as they are: they work when monitoring is down.
@@ -48,6 +54,27 @@ Applied 2026-12-18 (`--limit db --tags postgres`, then `--limit monitoring --tag
 - **Grafana datasource `PostgreSQL paperless`** (uid `postgres-paperless`), same role, `verify-full`. Dashboard `PostgreSQL (db)`: `pg_up`, connections against `max_connections`, size per database, transactions, and an SQL panel with Paperless documents added per month.
 - **Password.** One value, `PG_PASSWORD_MONITORING` in `postgres/db-passwords.env` (sets the role) and `PG_MONITORING_PASSWORD` in `monitoring/.env` (exporter and Grafana). `monitoring/make-secrets.sh` creates the first and copies it to the second. Both files are git-secret encrypted.
 - **Limit.** Check mode of the `postgres` tag stops at the reader role tasks, because the role does not exist yet. Run without `--check` the first time.
+
+## Web probes, Valkey, UPS, NAS (SNMP)
+
+Applied 2026-12-18 (`--limit valkey`, then `--limit monitoring --tags stacks`). Dashboard `Web, UPS, Valkey, NAS`.
+
+- **Blackbox** (`prom/blackbox-exporter:v0.30.0`, `monitoring/blackbox/blackbox.yml`, module `http_2xx`): follows redirects, accepts 2xx and 3xx, checks the certificate. Job `blackbox` probes the 13 names of `rproxy/traefik/dynamic/routes-*.yml` (`qbt` is an alias of `qbittorrent` and is skipped). A new Traefik route needs a line in `monitoring/prometheus/prometheus.yml`. All 13 probes answered `probe_success=1` on first run. The earliest certificate had 67 days left.
+- **Valkey** (`oliver006/redis_exporter:v1.100.0`, job `valkey`): connects as ACL user `monitoring` to `valkey.kornoglab.fr:6379`. The user has no keys and no channels (`resetkeys resetchannels`) and the commands `-@all +ping +info +config|get +client|list +client|id +client|setinfo +client|setname +slowlog|get +latency|latest +hello`. `-@all` comes first because `info`, `config|get`, `client|list` and `slowlog|get` are in `@dangerous` or `@admin`, so the form `... -@dangerous` would remove them. Checked: `GET`, `SET`, `CONFIG SET` and `FLUSHALL` answer `NOPERM`. The role `valkey_server` now takes a user with `commands` instead of `key_prefix`. Applying restarted Valkey. Password: `VALKEY_PASSWORD_MONITORING` in `valkey/users.env`, copied to `REDIS_MONITORING_PASSWORD` in `monitoring/.env` by `monitoring/make-secrets.sh`.
+- **UPS** (`nut-exporter`, job `nut`, UniFi UPS `192.168.0.138:3493`, name `ups`; no login, no secret): metrics `network_ups_tools_*` (charge, runtime, load, voltages, `ups_status{flag}`). The ready-made exporters do not work against this server: `druggeri/nut_exporter` 3.3.0 sends `LIST CLIENT ups`, which the server rejects with `ERR INVALID-ARGUMENT`, and then waits until timeout. `hon95/prometheus-nut-exporter` 1.2.1 fails on the `OK ` prefix of the `VER` reply. So the service runs `monitoring/nut/nut_exporter.py` (standard library, about 70 lines, `LIST VAR` only) in a pinned `python:3.13.18-alpine`. **No UPS alert rules**, by the owner's decision: the NAS units and orisa already alert on power events.
+- **SNMP** (`prom/snmp-exporter:v0.31.0`, job `snmp`, module `synology`, auth `synology_v3`): `monitoring/snmp/snmp.yml` holds the `synology` module copied unchanged from the v0.31.0 release file and our own SNMPv3 auth (user `monitoring`, authPriv, SHA and AES). The passwords come from `SNMP_AUTH_PASSWORD` and `SNMP_PRIV_PASSWORD` in `monitoring/.env` (random, made by `monitoring/make-secrets.sh`, expanded by `--config.expand-environment-variables`). **Not live yet**: see below.
+
+### [OWNER] SNMP on the NAS units
+
+Checked read-only on 2026-12-18: on ymir (`192.168.0.54`) and drogo (`192.168.0.44`) `snmpd` runs but listens on `127.0.0.1:161` only (`udp:127.0.0.1:161,tcp:127.0.0.1:161`), and SNMP v2c and v3 probes from the monitoring guest get no answer (the exporter logs `connection refused`). So SNMP is off for the LAN, and no default community is in use. On each NAS, in DSM:
+
+1. Control Panel > Terminal & SNMP > SNMP tab: tick "Enable SNMP service" and "SNMPv3 service".
+2. User name `monitoring`. Protocol: SHA for authentication, AES for privacy. Authentication password and privacy password: the values of `SNMP_AUTH_PASSWORD` and `SNMP_PRIV_PASSWORD` in `monitoring/.env` (copy them from there, they are not shown anywhere else). Leave SNMPv1/v2c off.
+3. Control Panel > Security > Firewall: allow UDP 161 only from `192.168.0.27`.
+4. Check from the monitoring guest: Prometheus `http://prometheus.kornoglab.fr:9090/targets`, job `snmp`, both targets `UP`, and `raidStatus` returns a value.
+5. Then add `snmp` to the job list of the "Target down" rule in `monitoring/grafana/provisioning/alerting/rules.yml` (it is not in it now, so the two failing targets do not alert), and check the `memUtilization` value.
+
+Until then the three NAS rules have no data and stay quiet (`noDataState: OK`) and the `snmp` targets show `DOWN` in Prometheus.
 
 ## [OWNER] Before applying
 

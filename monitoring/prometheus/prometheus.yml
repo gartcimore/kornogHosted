@@ -41,6 +41,70 @@ scrape_configs:
       - targets: ["postgres-exporter:9187"]
         labels: { host: db }
 
+  # Web names behind Traefik (rproxy/traefik/dynamic/routes-*.yml), probed from the LAN.
+  # `qbt` is an alias of `qbittorrent` and is not probed separately. A new route needs a
+  # line here.
+  - job_name: blackbox
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - https://bazarr.kornoglab.fr
+          - https://books.kornoglab.fr
+          - https://grafana.kornoglab.fr
+          - https://ha.kornoglab.fr
+          - https://homarr.kornoglab.fr
+          - https://jellyfin.kornoglab.fr
+          - https://lidarr.kornoglab.fr
+          - https://paperless.kornoglab.fr
+          - https://prowlarr.kornoglab.fr
+          - https://qbittorrent.kornoglab.fr
+          - https://radarr.kornoglab.fr
+          - https://seerr.kornoglab.fr
+          - https://sonarr.kornoglab.fr
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # Valkey on the valkey guest.
+  - job_name: valkey
+    static_configs:
+      - targets: ["redis-exporter:9121"]
+        labels: { host: valkey }
+
+  # UniFi UPS through the NUT server.
+  - job_name: nut
+    metrics_path: /ups_metrics
+    params:
+      ups: [ups]
+    static_configs:
+      - targets: ["nut-exporter:9199"]
+        labels: { host: ups }
+
+  # Synology NAS units over SNMPv3 (not answering until SNMP is enabled on the NAS).
+  - job_name: snmp
+    metrics_path: /snmp
+    params:
+      module: [synology]
+      auth: [synology_v3]
+    static_configs:
+      - targets: ["192.168.0.54"]
+        labels: { host: ymir }
+      - targets: ["192.168.0.44"]
+        labels: { host: drogo }
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: snmp-exporter:9116
+
   # Proxmox through pve-exporter: Prometheus asks the exporter, which reads the
   # Proxmox API of the host given as `target`.
   - job_name: pve
