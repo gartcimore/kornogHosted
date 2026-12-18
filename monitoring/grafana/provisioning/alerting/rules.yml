@@ -177,6 +177,8 @@ groups:
             params:
             - 90
   - uid: traefik-5xx
+    # 501 is left out: Grafana's own quota API answers 501 on every page load.
+    # Needs at least 3 requests a minute, so a restart on a quiet service does not fire it.
     title: Traefik 5xx above 5 %
     condition: C
     for: 5m
@@ -194,7 +196,7 @@ groups:
       datasourceUid: prometheus
       model:
         refId: A
-        expr: sum by (service) (rate(traefik_service_requests_total{code=~"5.."}[5m])) / sum by (service) (rate(traefik_service_requests_total[5m]))
+        expr: (sum by (service) (rate(traefik_service_requests_total{code=~"5..",code!="501"}[10m])) / sum by (service) (rate(traefik_service_requests_total[10m]))) and on (service) (sum by (service) (rate(traefik_service_requests_total[10m])) > 0.05)
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
