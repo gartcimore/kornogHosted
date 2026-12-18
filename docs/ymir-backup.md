@@ -129,6 +129,15 @@ Recommendation: keep both in the first USB run (21 GB is cheap). [OWNER] then lo
 10. Run **Back up now**. The first run copies about 110 GB, one to three hours over USB 3. The task shows the backup size afterwards. If it shows terabytes, the media folders were included: cancel and fix step 4.
 11. After success: Control Panel > External Devices > **Eject**, wait for the confirmation, then unplug.
 
+**Re-attach an ejected drive without unplugging it** (tested 2026-12-18 on Ymir). The task ejects the drive after a successful run. To use it again while it is still plugged in, find its USB port, then de-authorise and re-authorise that port. DSM detects the drive again within seconds:
+
+```sh
+ssh -t gart@192.168.0.54 'for d in /sys/bus/usb/devices/*/product; do echo "$(dirname $d | xargs basename): $(cat $d)"; done'   # drive showed as "2-1: Elements 25A2"
+ssh -t gart@192.168.0.54 'echo 0 | sudo tee /sys/bus/usb/devices/2-1/authorized; sleep 2; echo 1 | sudo tee /sys/bus/usb/devices/2-1/authorized'
+```
+
+The port number can change if the drive is plugged into another port. Check that `/volumeUSB1/usbshare` is mounted afterwards.
+
 ### 2.2 Run when the drive is plugged in
 
 Not found. No Synology documentation page for such an option could be read (the help site did not load for the tooling used). Synology's own forum has open requests for "start a backup when a USB drive is connected" and none is answered with a built-in option; a Hyper Backup task needs its destination present at the time it runs. Hyper Backup tasks are scheduled by time, or started by hand. USB Copy (a different DSM tool) has an auto-start on connect, but it makes plain copies without versions or encryption, so it is not used here.
