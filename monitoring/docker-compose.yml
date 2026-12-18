@@ -64,6 +64,18 @@ services:
     restart: unless-stopped
     env_file: pve.env
 
+  # Reads PostgreSQL on `db` as the read-only role `monitoring` (pg_monitor). TLS with
+  # certificate and name checked against the system CA bundle (Let's Encrypt wildcard).
+  # The password comes from .env through compose interpolation. No published port.
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+    container_name: postgres-exporter
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: db.kornoglab.fr:5432/postgres?sslmode=verify-full
+      DATA_SOURCE_USER: monitoring
+      DATA_SOURCE_PASS: ${PG_MONITORING_PASSWORD:?run monitoring/make-secrets.sh}
+
 volumes:
   prometheus-data:
   loki-data:

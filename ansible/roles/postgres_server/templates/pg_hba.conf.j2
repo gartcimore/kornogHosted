@@ -8,4 +8,9 @@ local   all   all        reject
 hostssl {{ s.name }} {{ s.name }} {{ c }}/32 scram-sha-256
 {% endfor %}
 {% endfor %}
+{% for r in postgres_server_readers %}
+{% for c in r.clients | default([]) %}
+hostssl {{ (['postgres'] + (r.databases | default([]))) | join(',') }} {{ r.name }} {{ c }}/32 scram-sha-256
+{% endfor %}
+{% endfor %}
 host    all   all   all   reject
