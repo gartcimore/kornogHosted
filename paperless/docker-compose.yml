@@ -33,6 +33,11 @@ services:
       PAPERLESS_DBNAME: paperless
       PAPERLESS_DBUSER: paperless
       PAPERLESS_DB_OPTIONS: "sslmode=verify-full,sslrootcert=system"
+      # Cap connections per Paperless process. Without a pool every web request opens
+      # its own connection, and a batch upload from the browser (50+ files at once)
+      # used all 50 slots of the db guest (max_connections 50): HTTP 500 on uploads,
+      # 2026-12-19. With the pool, extra requests wait for a free connection.
+      PAPERLESS_DB_POOLSIZE: "8"
       # Broker: keys limited to this prefix by the Valkey ACL (role valkey_server).
       PAPERLESS_REDIS_PREFIX: "paperless:"
       # The consume folder is on NFS and is written over SMB: no inotify there.
