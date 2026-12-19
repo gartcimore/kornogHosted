@@ -23,7 +23,6 @@ Infrastructure as code for the kornoglab homelab: Ansible that builds the Proxmo
 ```bash
 git clone git@github.com:gartcimore/kornogHosted.git && cd kornogHosted
 git secret reveal      # decrypt the secrets (YubiKey plugged in)
-./init-volumes.sh      # create the git-ignored volumes/ tree for the standalone stacks
 ```
 
 Then deploy with Ansible from the workstation, as described in [ansible/README.md](ansible/README.md). For example, to redeploy the Traefik stack:
@@ -31,6 +30,10 @@ Then deploy with Ansible from the workstation, as described in [ansible/README.m
 ```bash
 cd ansible && ansible-playbook site.yml --limit rproxy --tags stacks
 ```
+
+### Standalone stacks (Ymir and old Docker setup)
+
+`init-volumes.sh` creates a git-ignored `volumes/` tree next to the clone for the stacks that run from a plain `docker compose up` (`acme`, `core-keeper`, `librespeed`, `speedtest-tracker`, and the old Docker versions of `postgres`, `valkey` and `zigbee2mqtt`). Their `.env.sample` files point at `../volumes/<stack>`. The Ansible guests do not use it, and on Ymir the `ymir_stack` role sets the paths under `/volume1/data/containers/volumes` itself.
 
 ## Adding a service with a hostname
 
