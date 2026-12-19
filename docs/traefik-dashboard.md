@@ -34,7 +34,7 @@ The script needs `htpasswd`, python3 `bcrypt`, or docker/podman (throwaway `http
 ## Monitoring and Homarr
 
 - Blackbox does not probe this name: the module `http_2xx` does not accept 401 and the page needs a login. The Traefik metrics target and the `traefik` alerts already cover Traefik itself.
-- Homarr's `traefik` app links to the dashboard. It pings `http://192.168.0.21:8082/metrics` (metrics entrypoint, no login, answers 200), because a ping of the dashboard would get 401.
+- Homarr's `traefik` app (board KornogLab) opens `https://traefik.kornoglab.fr` in a new tab. Its ping URL is `http://192.168.0.21:8082/metrics` (metrics entrypoint, no login, answers 200), because a ping of the dashboard would get 401. The tile's own "ping" switch (`pingEnabled`) is off, unlike the other tiles: turn it on in Homarr's board edit mode to see the status dot.
 
 ## Phase 2: Authelia
 
