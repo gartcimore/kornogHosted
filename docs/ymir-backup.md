@@ -1,6 +1,6 @@
 # Ymir backup plan and restore runbook
 
-Ymir (`192.168.0.54`, Synology NAS) holds the only copy of the irreplaceable data of the lab. This document describes how that data is copied to an external USB drive, how to restore it, and what is not covered. **Status: plan only. Nothing here has been applied, and no step has been run on Ymir or orisa.** Steps marked [OWNER] are actions on DSM, Ymir or the lab that only the owner runs.
+Ymir (`192.168.0.54`, Synology NAS) holds the only copy of the irreplaceable data of the lab. This document describes how that data is copied to an external USB drive, how to restore it, and what is not covered. **Status: applied in part (2026-12-18): the USB drive and the `ymir-usb` task are in use. The restore test, host-config tar and freshness alert are still to do, see the checklist below.** Steps marked [OWNER] are actions on DSM, Ymir or the lab that only the owner runs.
 
 Decision (owner): back up to an external USB drive that is plugged into Ymir from time to time and kept physically apart from the rack (Ymir and orisa). Media and downloads are not backed up, because they can be fetched again.
 
