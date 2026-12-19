@@ -107,3 +107,9 @@ Attachments only (PDF, images): Gotenberg and Tika are not installed, so email b
 - **Use**: put the `paperless` label on a mail with a PDF attached, by hand or with a Gmail filter (bank, energy supplier...). Paperless checks every 10 minutes (`PAPERLESS_EMAIL_TASK_CRON`).
 - **Logs**: `docker exec paperless tail /usr/src/paperless/data/log/mail.log` on the `paperless` guest. Processed mails are listed under Mail > Processed mails.
 - To also archive email bodies: add the Gotenberg and Tika containers (about 1 GB RAM) and change the rule's consumption scope.
+
+## Running manage.py by hand (lesson, 2026-12-19)
+
+- Always run as the `paperless` user: `docker exec -i -u paperless paperless python3 manage.py ...`. As root, files Paperless writes later (for example `data/log/mail.log`) end up owned by root, the worker can no longer write them, and `celery.log` fills with logging errors. Root also has no access to `media/` on Ymir (NFS), so document file moves fail.
+- Never run `mail_fetcher` with `docker exec`: the attachments go to a temporary folder that disappears with the process, and every import fails. Let the 10-minute schedule run.
+- Tag `pay slip` matches by regex `bulletin\s+de\s+(paie|salaire)|payslip|fiche\s+de\s+paie` (case-insensitive), set 2026-12-19 after the automatic matcher tagged an invoice. Checked against all 18 payslips, no false positive.
