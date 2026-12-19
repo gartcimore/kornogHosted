@@ -31,9 +31,15 @@ Start order: `db` and `rproxy` are 1, `jellyfin` 2, `arr` 3. `auth` and `paperle
 
 ## Part 1: Authelia in front of Traefik
 
+### Status and corrections (2026-12-19)
+- **Phase 1 is done: the Traefik dashboard is at `https://traefik.kornoglab.fr` behind a LAN allow-list and basic auth** ([traefik-dashboard.md](traefik-dashboard.md)). Phase 2 (this Part) swaps the `traefik-auth` middleware for `authelia@file`.
+- `prometheus.kornoglab.fr` now points directly to `192.168.0.27` (UniFi A record, port 9090), with no Traefik route and no login on the LAN. Putting it behind Authelia means a new route, a DNS change to `.21` and closing port 9090 to the LAN. Decide that when Authelia exists.
+- The `metrics` entrypoint (`:8082`, bound to `192.168.0.21`) and `--metrics.prometheus` already exist, and so does `--api.dashboard=true`. Traefik changes 3 below is done.
+- Gotenberg and Tika are not installed (Paperless runs as one container), so they need no protection.
+
 ### Scope
-- Protected through forward-auth: `traefik.kornoglab.fr` (dashboard, currently removed) and `prometheus.kornoglab.fr`.
-- Not routed or protected: Loki (stays internal, no route), Gotenberg and Tika (internal to the Paperless guest).
+- Protected through forward-auth: `traefik.kornoglab.fr` (dashboard, currently basic auth) and, optionally, `prometheus.kornoglab.fr` (see the status above).
+- Not routed or protected: Loki (stays internal, no route).
 - Grafana and Paperless use their own logins. Optional later: OIDC through Authelia for both, not part of this plan.
 
 Adding services later (decided 2026-11-25: the scope will probably grow). Protecting one more service takes two small edits and no change to Authelia's structure:
@@ -60,7 +66,7 @@ Use it for web UIs that have no login of their own, or whose login you do not tr
 ### Traefik changes (`rproxy`)
 1. New file `rproxy/traefik/dynamic/auth.yml`: middleware `authelia` of type `forwardAuth`, address `http://192.168.0.25:9091/api/authz/forward-auth`, `trustForwardHeader: true`, and response headers `Remote-User`, `Remote-Groups`, `Remote-Email`, `Remote-Name`.
 2. New route file `routes-auth.yml`: `auth.kornoglab.fr` to `http://192.168.0.25:9091` (no middleware), `traefik.kornoglab.fr` to `api@internal` with middleware `authelia@file`, `prometheus.kornoglab.fr` to `http://192.168.0.27:9090` with the same middleware.
-3. `rproxy/docker-compose.yml`: add `--api.dashboard=true` and `--metrics.prometheus=true` on a separate `metrics` entrypoint (`:8082`), published to the LAN so Prometheus can scrape it. Do not enable `--api.insecure`.
+3. `rproxy/docker-compose.yml`: `--api.dashboard=true` and `--metrics.prometheus=true` on a separate `metrics` entrypoint (`:8082`) are done. Do not enable `--api.insecure`.
 4. Authelia must trust only `192.168.0.21` as proxy for the `X-Forwarded-*` headers, not the whole subnet.
 
 ### DNS (UniFi, by hand)

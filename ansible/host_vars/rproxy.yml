@@ -28,6 +28,12 @@ compose_stacks:
     # acme container on Ymir). The timer restarts it when they do.
     cert_watch:
       container: traefik
+    # Dashboard login: htpasswd file decrypted from traefik-dashboard/users.secret
+    # (git secret reveal), mounted read-only by the compose file.
+    dirs:
+      - auth
+    files:
+      - { src: "{{ playbook_dir }}/../traefik-dashboard/users", dest: auth/users, mode: "0600" }
   # Log agent: Docker JSON logs to Loki (loki.kornoglab.fr), no Docker socket.
   - name: alloy
     systemd_unit: alloy
