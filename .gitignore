@@ -20,3 +20,7 @@ monitoring/pve.env
 # Plaintext Paperless secrets (paperless/make-secrets.sh) and Valkey ACL passwords (roles/valkey_server); commit the .secret files only.
 paperless/.env
 valkey/users.env
+
+# Traefik dashboard login (traefik-dashboard/make-secrets.sh): htpasswd file; commit users.secret only.
+# (dashboard.secrets.env is already covered by *.secrets.env)
+traefik-dashboard/users

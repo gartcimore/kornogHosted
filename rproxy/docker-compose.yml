@@ -24,6 +24,10 @@ services:
       - --metrics.prometheus=true
       - --metrics.prometheus.entryPoint=metrics
       - --metrics.prometheus.addRoutersLabels=true
+      # Dashboard and API, served only through the `traefik-dashboard` router
+      # (routes-traefik.yml: LAN allow-list + basic auth). Never --api.insecure,
+      # which would open port 8080 without any check.
+      - --api.dashboard=true
     ports:
       - "80:80"
       - "443:443"
@@ -31,6 +35,9 @@ services:
       - "192.168.0.21:8082:8082"
     volumes:
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
+      # htpasswd file of the dashboard login (not in the dynamic dir, copied by
+      # Ansible from traefik-dashboard/users, see docs/traefik-dashboard.md).
+      - ./auth:/etc/traefik/auth:ro
       # Wildcard cert from the acme container, bind-mounted read-only from
       # orisa (/mnt/dataYmir/containers/volumes/acme/certs, NFS on Ymir).
       - /certs:/certs:ro

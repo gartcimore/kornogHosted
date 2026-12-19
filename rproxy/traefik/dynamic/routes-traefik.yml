@@ -1,0 +1,25 @@
+# Traefik dashboard (api@internal), enabled by --api.dashboard=true in docker-compose.yml.
+# Two checks, in this order: source address in the LAN, then basic auth.
+# The login is in traefik-dashboard/users (git-secret), see docs/traefik-dashboard.md.
+# Phase 2 (docs/auth-monitoring-paperless-plan.md, Part 1): replace `traefik-auth`
+# in the router by `authelia@file`.
+# The file provider does not expand variables, so the domain is written out.
+
+http:
+  routers:
+    traefik-dashboard:
+      rule: Host(`traefik.kornoglab.fr`)
+      entryPoints: [websecure]
+      tls: {}
+      service: api@internal
+      middlewares: [lan-only, traefik-auth]
+
+  middlewares:
+    lan-only:
+      ipAllowList:
+        sourceRange:
+          - 192.168.0.0/24
+    traefik-auth:
+      basicAuth:
+        usersFile: /etc/traefik/auth/users
+        removeHeader: true
