@@ -11,26 +11,41 @@ http:
       entryPoints: [websecure]
       tls: {}
       service: prowlarr
+      # Clients (Homarr, Prowlarr...) pass ?apikey= in the URL: keep it out of the access log.
+      observability:
+        accessLogs: false
     radarr:
       rule: Host(`radarr.kornoglab.fr`)
       entryPoints: [websecure]
       tls: {}
       service: radarr
+      # Clients (Homarr, Prowlarr...) pass ?apikey= in the URL: keep it out of the access log.
+      observability:
+        accessLogs: false
     sonarr:
       rule: Host(`sonarr.kornoglab.fr`)
       entryPoints: [websecure]
       tls: {}
       service: sonarr
+      # Clients (Homarr, Prowlarr...) pass ?apikey= in the URL: keep it out of the access log.
+      observability:
+        accessLogs: false
     bazarr:
       rule: Host(`bazarr.kornoglab.fr`)
       entryPoints: [websecure]
       tls: {}
       service: bazarr
+      # Clients (Homarr, Prowlarr...) pass ?apikey= in the URL: keep it out of the access log.
+      observability:
+        accessLogs: false
     lidarr:
       rule: Host(`lidarr.kornoglab.fr`)
       entryPoints: [websecure]
       tls: {}
       service: lidarr
+      # Clients (Homarr, Prowlarr...) pass ?apikey= in the URL: keep it out of the access log.
+      observability:
+        accessLogs: false
     seerr:
       rule: Host(`seerr.kornoglab.fr`)
       entryPoints: [websecure]
