@@ -349,3 +349,9 @@ Backup role details: `ansible/roles/matrix_backup` (script `matrix-backup`, time
 ### Element on chat.kornoglab.fr (2026-12-20)
 
 The Element Web UI is served at `https://chat.kornoglab.fr/`. In `routes-matrix.yml`, router `matrix-api` (priority 100) sends `/_matrix`, `/_tuwunel` and `/.well-known/matrix` to Tuwunel (`:8008`); router `matrix-element` (priority 10) sends everything else to Element (`:8009`). `element.kornoglab.fr` answers a 301 to `https://chat.kornoglab.fr/` (middleware `element-to-chat`). All routers keep `lan-vpn`. `element-config.json` and `well_known.client` already pointed at `https://chat.kornoglab.fr`, so they did not change. The blackbox probe for Element is now `https://chat.kornoglab.fr/`; the API probe is unchanged. This supersedes the "two names" choice in section 1 and the `element.kornoglab.fr` route in section 3.
+
+## Phone clients (Element X on Android)
+
+- Login: password login works with Element X (tested 2026-12-21). Account provider: `chat.kornoglab.fr`. QR-code login is not available (it needs an OIDC provider; Tuwunel uses password login).
+- **Android needs the "Nearby devices" permission** (French: "Appareils à proximité") for Element X, under Settings > Applications > Element X > Permissions. Without it the app cannot open any connection to a LAN address (`192.168.0.21`): it waits, then shows "Impossible de se connecter à ce fournisseur de compte". Nothing reaches Traefik (checked with tcpdump), while Firefox on the same phone works.
+- After login, verify the new session (emoji comparison with another session, or the security key).
