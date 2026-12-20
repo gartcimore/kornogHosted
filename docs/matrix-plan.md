@@ -193,7 +193,7 @@ http:
       ipAllowList:
         sourceRange:
           - 192.168.0.0/24
-          - 192.168.3.0/24   # WireGuard "wg  Asphodel" (UniFi). Add 192.168.7.0/24 only if "One-Click VPN" is used
+          - 192.168.3.0/24   # WireGuard "wg  Asphodel" (UniFi). the VPN the owner uses (confirmed 2026-12-20); "One-Click VPN" 192.168.7.0/24 is not allowed
   services:
     matrix:
       loadBalancer:
@@ -255,7 +255,7 @@ Pieces, modelled on `postgres-backup.timer` of the `db` guest:
    4. On failure the job alerts Discord the same way as `postgres-backup` (read `ansible/roles/postgres_server/tasks/backup.yml` and reuse its failure hook). The repo has no node_exporter textfile collector, so there is no "last backup" metric.
 2. Delivered by a small Ansible role `matrix_backup` (script, `.service`, `.timer`, `OnFailure`), tag `matrixbackup`, copied from the structure of the `postgres_server` backup task. Only the `matrix` host uses it.
 3. **vzdump** (02:00 nightly, all guests, already set) saves the guest disk with the live database as a crash-consistent copy. It is the second line, not the first: a RocksDB copied while running is usually recoverable but not guaranteed. The bind mount `/mnt/ymir-matrix` is skipped by vzdump.
-4. [OWNER] On Ymir: create `/volume1/data/matrix` before the guest is created. In DSM Hyper Backup, tick `data/matrix` in `ymir-usb` and optionally add it to the daily copy to drogo, as for `data/paperless` ([ymir-backup.md](ymir-backup.md)). A new folder is not picked up by itself.
+4. [OWNER, done 2026-12-20] On Ymir: create `/volume1/data/matrix` before the guest is created. In DSM Hyper Backup, tick `data/matrix` in `ymir-usb` and optionally add it to the daily copy to drogo, as for `data/paperless` ([ymir-backup.md](ymir-backup.md)). A new folder is not picked up by itself.
 
 ### Restore
 
@@ -290,10 +290,10 @@ Nothing is built now. Alerts keep going to Discord. When wanted:
 
 All commands from `ansible/` unless noted. Merge this plan first, then do the files in a second PR (`matrix/`, `host_vars/matrix.yml`, role `matrix_backup`, the route, Prometheus lines, README and docs updates).
 
-1. Owner answers to the open questions (VPN choice and DNS).
+1. Owner answers (done 2026-12-20): VPN is `wg  Asphodel`; DNS is set in each WireGuard client config (`DNS = 192.168.0.1`), checked at the first VPN test.
 2. Files PR: `matrix/{docker-compose.yml,tuwunel.toml,element-config.json,make-secrets.sh}`, `ansible/host_vars/matrix.yml`, inventory entry, role `matrix_backup`, `routes-matrix.yml`, Prometheus edits, new row in `docs/ip-inventory.md` (`.31`, VMID 131) and `docs/homelab.md`.
 3. [OWNER] Secrets (YubiKey): `git secret reveal && matrix/make-secrets.sh && git secret add matrix/.env && git secret hide`, then commit `matrix/.env.secret` and `.gitsecret/paths/mapping.cfg`.
-4. [OWNER] On Ymir: create the folder `/volume1/data/matrix` (mode like `postgres_backup`).
+4. [OWNER, done 2026-12-20] On Ymir: create the folder `/volume1/data/matrix` (mode like `postgres_backup`; check the mode at apply time).
 5. [OWNER] Create the guest and the stack, check mode first (`-K` is orisa's sudo password). Start nothing yet to inspect the files: add `-e compose_stack_autostart=false` the first time:
    ```bash
    ansible-playbook site.yml -K --limit orisa,matrix --check
@@ -314,10 +314,9 @@ Nothing outside the new guest changes except the route file, two DNS records and
 
 ## Open questions for the owner
 
+Answered 2026-12-20: VPN `wg  Asphodel` (192.168.3.0/24), VPN DNS is a client-side setting (`DNS = 192.168.0.1` in each WireGuard client config), Ymir folder created and ticked in `ymir-usb`. Still open:
+
 Answered and applied above: server_name (`chat.kornoglab.fr`), `.31` / VMID 131 free, push gateway accepted, sizing (2 users, little media).
 
-1. **Which VPN do you use**, `wg  Asphodel` (`192.168.3.0/24`) or `One-Click VPN` (`192.168.7.0/24`)? The plan allows only `192.168.3.0/24`.
-2. **VPN DNS:** does your WireGuard client config set `DNS = 192.168.0.1`? UniFi itself pushes none.
 3. **Config keys** (`registration.token` from the environment, nesting of the v2 file): confirmed only against the example file, not run. Step 6 checks it; fallback is `token_file`.
 4. **Element X login:** password or OIDC? Only a test settles it (step 9).
-5. **Ymir folder** `/volume1/data/matrix` and its Hyper Backup tick: yours to do in DSM.
