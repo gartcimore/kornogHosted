@@ -1,0 +1,15 @@
+---
+# Nightly backup of the Tuwunel database (online backup) and media to Ymir.
+# Runbook: docs/matrix.md. Modelled on the postgres_server backup.
+matrix_backup_dest: /mnt/ymir-matrix
+matrix_backup_time: "03:45"        # after vzdump (02:00) and the PostgreSQL dump (03:30)
+matrix_backup_container: tuwunel
+matrix_backup_volumes: /var/lib/docker/volumes
+matrix_backup_repo_volume: matrix_backup   # compose project "matrix", volume "backup"
+matrix_backup_data_volume: matrix_db       # compose project "matrix", volume "db"
+matrix_backup_wait_secs: 600
+matrix_backup_sbin: /usr/local/sbin
+# Failure alert through a Discord webhook (same pattern as postgres_server).
+matrix_backup_notify_enabled: true
+matrix_backup_discord_env_local: "{{ playbook_dir }}/../nut/discord.env"
+matrix_backup_discord_env: /etc/matrix-backup/discord.env

@@ -1,0 +1,51 @@
+---
+- name: Install rsync
+  ansible.builtin.apt:
+    name: rsync
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+- name: Config directory
+  ansible.builtin.file:
+    path: /etc/matrix-backup
+    state: directory
+    mode: "0750"
+- name: Backup and notification scripts
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ matrix_backup_sbin }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0750"
+  loop:
+    - matrix-backup
+    - matrix-notify
+- name: Backup units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - matrix-backup.service
+    - matrix-backup.timer
+    - matrix-failure-notify@.service
+  notify: Daemon reload
+- name: Discord webhook (secret, not shown in output)
+  ansible.builtin.copy:
+    src: "{{ matrix_backup_discord_env_local }}"
+    dest: "{{ matrix_backup_discord_env }}"
+    owner: root
+    group: root
+    mode: "0600"
+  diff: false
+  no_log: true
+  when: matrix_backup_notify_enabled
+- name: Apply unit changes now
+  ansible.builtin.meta: flush_handlers
+- name: The backup timer is enabled
+  ansible.builtin.systemd_service:
+    name: matrix-backup.timer
+    enabled: true
+    state: started

@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Tuwunel database and media backup to Ymir
+Requires=docker.service
+After=docker.service
+OnFailure=matrix-failure-notify@%n.service
+
+[Service]
+Type=oneshot
+ExecStart={{ matrix_backup_sbin }}/matrix-backup

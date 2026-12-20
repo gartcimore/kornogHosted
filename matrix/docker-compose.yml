@@ -1,0 +1,26 @@
+# Matrix homeserver (Tuwunel) and Element Web, LAN only. Runbook: docs/matrix.md
+# Traefik on rproxy terminates TLS: chat.kornoglab.fr -> 8008, element.kornoglab.fr -> 8009.
+services:
+  tuwunel:
+    image: ghcr.io/matrix-construct/tuwunel:v2.1.1
+    container_name: tuwunel
+    restart: unless-stopped
+    stop_grace_period: 30m          # a database migration must not be killed (upstream)
+    ports: ["8008:8008"]
+    env_file: .env                  # TUWUNEL_REGISTRATION__TOKEN
+    environment:
+      TUWUNEL_CONFIG: /etc/tuwunel.toml
+    volumes:
+      - ./tuwunel.toml:/etc/tuwunel.toml:ro
+      - db:/var/lib/tuwunel          # database and media
+      - backup:/var/backups/tuwunel  # local online-backup repository (see matrix_backup role)
+  element:
+    image: ghcr.io/element-hq/element-web:v1.12.38
+    container_name: element
+    restart: unless-stopped
+    ports: ["8009:80"]
+    volumes:
+      - ./element-config.json:/app/config.json:ro
+volumes:
+  db:
+  backup:

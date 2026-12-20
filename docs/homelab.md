@@ -23,6 +23,7 @@ Guests on orisa (VMID = `1` + last octet):
 | `monitoring` | `.27` | Prometheus, Loki, Grafana, exporters. See [monitoring.md](monitoring.md) |
 | `paperless` | `.28` | Paperless-ngx. See [paperless.md](paperless.md) |
 | `valkey` | `.29` | Shared Valkey |
+| `matrix` | `.31` | Tuwunel + Element Web, LAN only. See [matrix.md](matrix.md). Planned, not created yet |
 
 The full address list, including planned guests, is in [ip-inventory.md](ip-inventory.md).
 
@@ -85,6 +86,8 @@ moving DNS with `curl --resolve <name>:443:192.168.0.21 https://<name>/`.
 | `jellyfin` | `192.168.0.21` | `jellyfin` guest `192.168.0.22:8096` |
 | `grafana` | `192.168.0.21` | `monitoring` guest `192.168.0.27` (`rproxy/traefik/dynamic/routes-grafana.yml`) |
 | `paperless` | `192.168.0.21` | `paperless` guest `192.168.0.28` (`rproxy/traefik/dynamic/routes-paperless.yml`) |
+| `chat` | `192.168.0.21` | `matrix` guest `192.168.0.31`: Element Web UI (`:8009`) and the Matrix API (`:8008`, paths `/_matrix`, `/_tuwunel`, `/.well-known/matrix`), `rproxy/traefik/dynamic/routes-matrix.yml`, LAN and WireGuard only. See [matrix.md](matrix.md) |
+| `element` | `192.168.0.21` | permanent redirect (301) to `https://chat.kornoglab.fr/`, same route file |
 | `traefik` | `192.168.0.21` | the Traefik dashboard on `rproxy` itself, LAN only + basic auth, see [traefik-dashboard.md](traefik-dashboard.md) |
 | `heimdall` | `192.168.0.20` | the Raspberry Pi itself (no longer runs the stack or a dashboard) |
 | `orisa` | `192.168.0.12` | the Proxmox host |

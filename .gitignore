@@ -24,3 +24,6 @@ valkey/users.env
 # Traefik dashboard login (traefik-dashboard/make-secrets.sh): htpasswd file; commit users.secret only.
 # (dashboard.secrets.env is already covered by *.secrets.env)
 traefik-dashboard/users
+
+# Plaintext Matrix registration token (matrix/make-secrets.sh); commit matrix/.env.secret only.
+matrix/.env

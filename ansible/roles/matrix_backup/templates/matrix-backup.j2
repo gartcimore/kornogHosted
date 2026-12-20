@@ -1,0 +1,30 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# 1. Asks Tuwunel for an online database backup (SIGUSR2 runs `server backup-database`,
+#    see admin.signal_execute in matrix/tuwunel.toml) and waits until the repository changes.
+# 2. Copies the repository and the media folder to the folder on Ymir.
+# Refuses to run if the destination is not a mount point, so a lost mount can never fill
+# the guest's own disk.
+set -euo pipefail
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+DEST={{ matrix_backup_dest | quote }}
+REPO={{ matrix_backup_volumes }}/{{ matrix_backup_repo_volume }}/_data
+MEDIA={{ matrix_backup_volumes }}/{{ matrix_backup_data_volume }}/_data/media
+fail() { echo "matrix-backup: $*" >&2; exit 1; }
+mountpoint -q "$DEST" || fail "$DEST is not a mount point, nothing written"
+[[ -d $REPO ]] || fail "$REPO not found"
+[[ $(docker inspect -f '{% raw %}{{.State.Running}}{% endraw %}' {{ matrix_backup_container }}) == true ]] || fail "container {{ matrix_backup_container }} is not running"
+stamp=$(mktemp)
+trap 'rm -f "$stamp"' EXIT
+docker kill --signal=USR2 {{ matrix_backup_container }} > /dev/null
+ok=
+for ((i = 0; i < {{ matrix_backup_wait_secs }}; i += 5)); do
+  sleep 5
+  if [[ -n $(find "$REPO" -type f -newer "$stamp" -print -quit) ]]; then ok=1; break; fi
+done
+[[ -n $ok ]] || fail "no new backup appeared in $REPO within {{ matrix_backup_wait_secs }} s"
+sleep 10   # let the backup finish writing its metadata
+mkdir -p "$DEST/db" "$DEST/media"
+rsync -a --no-owner --no-group --no-perms --delete "$REPO/" "$DEST/db/"
+if [[ -d $MEDIA ]]; then rsync -a --no-owner --no-group --no-perms "$MEDIA/" "$DEST/media/"; fi
+echo "matrix-backup: $(date +%F) done"

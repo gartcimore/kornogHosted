@@ -56,6 +56,7 @@ and look in the UniFi client list. A device with a hand-set static IP does not a
 | `.27` | 127 | `monitoring` | Prometheus, Loki, Grafana in one compose stack. DNS names `prometheus.kornoglab.fr` and `loki.kornoglab.fr` point here directly, `grafana.kornoglab.fr` goes through Traefik. See [monitoring.md](monitoring.md) and [auth-monitoring-paperless-plan.md](auth-monitoring-paperless-plan.md) | running |
 | `.28` | 128 | `paperless` | Paperless-ngx (one container). `paperless.kornoglab.fr` goes through Traefik (UniFi A record to `.21`, created 2026-12-18). See [paperless.md](paperless.md) | running |
 | `.29` | 129 | `valkey` | shared Valkey (native Debian package), broker for Paperless. `valkey.kornoglab.fr` points here directly (UniFi A record, created 2026-12-18), port 6379, no TLS. See [paperless.md](paperless.md) | running |
+| `.31` | 131 | `matrix` | Tuwunel + Element Web (Docker). `chat.kornoglab.fr` (Element UI and API) and `element.kornoglab.fr` (redirect to chat) go through Traefik (UniFi A records to `.21`). See [matrix.md](matrix.md) | planned, not created |
 
 Guests have no switch port of their own: they are bridged behind orisa's bond (rack ports 7+8), so UniFi shows one of their MACs on those ports.
 

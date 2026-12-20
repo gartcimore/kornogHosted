@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+# After the 02:00 vzdump job and the 03:30 PostgreSQL dump.
+[Unit]
+Description=Nightly Tuwunel backup
+
+[Timer]
+OnCalendar=*-*-* {{ matrix_backup_time }}:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
