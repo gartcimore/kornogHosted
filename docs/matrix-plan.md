@@ -25,22 +25,15 @@ Facts taken from [`tuwunel-example.toml`](https://github.com/matrix-construct/tu
 - **Sliding sync:** the example config documents native sliding sync handling (`timeout_max`, room heroes), which Element X needs. No separate proxy.
 - **Metrics:** no Prometheus endpoint is documented in the example config (only OpenTelemetry trace export and Sentry). Plan: no Tuwunel metrics, use the probes in section 7.
 - **Health:** the image ships a `HEALTHCHECK` (`tuwunel --health-check`, calls `/_tuwunel/server_version`) and the first start after an upgrade can run a long database migration, so the container needs `stop_grace_period: 30m` (upstream compose does the same).
-- **Memory:** upstream gives no figure in the pages read. Assumption: a few hundred MB for a family server. Measure in Grafana after a week and adjust (open question 6).
+- **Memory:** upstream gives no figure in the pages read. Assumption: a few hundred MB for a family server. Measure in Grafana after a week and adjust (sizing, section 2).
 
-## 1. server_name
+## 1. server_name and hostnames
 
-Decision: **`matrix.kornoglab.fr`**.
+Decision (owner): **`chat.kornoglab.fr`**. User IDs are `@gart:chat.kornoglab.fr`.
 
-| | `kornoglab.fr` | `matrix.kornoglab.fr` |
-|---|---|---|
-| User IDs | `@gart:kornoglab.fr` (shorter) | `@gart:matrix.kornoglab.fr` |
-| Client discovery | Clients that start from the user ID look up `https://kornoglab.fr/.well-known/matrix/client`. Needs a UniFi A record for the apex, a Traefik route on `Host(kornoglab.fr)` for `/.well-known/matrix/*` and Tuwunel's `[global.well_known]`. The certificate has the apex name (acme issues `kornoglab.fr` and `*.kornoglab.fr`), so TLS would work | None: the server name is the server's own address |
-| Extra moving parts | apex record, extra route, delegation to keep in step with Traefik | none |
-| Risk | The apex may be wanted later for something else (a public site). The ID is then tied to it | none |
-
-Federation is off for good, so the only benefit of the apex is cosmetic (shorter IDs). The cost is a second hostname chain that every phone login depends on. Pick the subdomain. Nobody types the ID except at login (the app also accepts the short user name once the server is chosen).
-
-If you prefer the apex, say so before step 1: it changes the Traefik file (section 3) and `TUWUNEL_CONFIG` (`server_name`, `well_known.client`), nothing else.
+- **Client API host = server_name = `chat.kornoglab.fr`.** Clients that start from a user ID look up `https://chat.kornoglab.fr/.well-known/matrix/client`, which is the same host, so no apex record, no extra route and no delegation. Tuwunel still serves that file (`[global.well_known] client`) because Element X reads it.
+- **Element Web at `element.kornoglab.fr`**, its own router and container. The alternative (Element on `chat.kornoglab.fr` with path rules sending `/_matrix` and `/.well-known` to Tuwunel and everything else to Element) saves one DNS record but adds a rule that can shadow API paths. Two names are simpler. Element on another origin than the homeserver is normal (`disable_custom_urls` pins the server).
+- Federation is off for good, so the name is never seen by other servers. It still cannot change later without an empty database.
 
 ## 2. Guest
 
@@ -48,12 +41,14 @@ New LXC guest `matrix` on orisa.
 
 | Setting | Value | Why |
 |---|---|---|
-| IP / VMID | `192.168.0.31` / `131` | Convention VMID = 1 + last octet. `.30` is Home Assistant, `.21` to `.29` are guests (`.24` zigbee and `.25` auth are reserved), `.31` is not in [ip-inventory.md](ip-inventory.md). A ping on 2026-12-20 got no answer; check the UniFi client list too before applying |
-| Cores / RAM / swap | 2 / 1024 MB / 256 MB | Tuwunel and an nginx container. Raise after measuring |
-| Disk | 16 GB | RocksDB, media and one local backup copy. Local disk on purpose: RocksDB must not run on NFS |
+| IP / VMID | `192.168.0.31` / `131` | Convention VMID = 1 + last octet. `.30` is Home Assistant, `.21` to `.29` are guests (`.24` zigbee and `.25` auth are reserved), `.31` is not in [ip-inventory.md](ip-inventory.md). Checked in UniFi on 2026-12-20 (read only): `.31` is in no client record (the 48 clients UniFi lists, all shown online; no offline record returned), has no fixed-IP reservation, and lies outside the DHCP pool `.200` to `.240`. Ping got no answer. Note: `.27`, `.28` and `.29` already appear as wired clients (first seen 2026-12-18) although the inventory says "planned, not created"; unrelated to `.31` |
+| Cores / RAM / swap | 1 / 1024 MB / 256 MB | Two users (plus possibly one bot) and little media. Tuwunel, an nginx container, Docker and Alloy fit in 1 GB; going lower saves little and risks OOM during a database migration. Measure in Grafana, raise if needed |
+| Disk | 8 GB | RocksDB, little media and the local backup copy (7 online backups of a small database). Local disk on purpose: RocksDB must not run on NFS |
 | `startup_order` | 3 | After `rproxy`, `db`. Nothing else is needed |
 | Mounts | `mp0: /mnt/dataYmir/matrix,mp=/mnt/ymir-matrix` | Backups only, same pattern as `db` (`postgres_backup`). A bind mount, so vzdump skips it |
 | Docker | yes (`docker_host`, `compose_stack`), Alloy stack for logs | As on `paperless` |
+
+A bot, if wanted later, is a normal user account with an access token (section 8); no appservice and no extra container.
 
 Element Web runs as a second container of the same stack (the image is nginx plus static files and one `config.json`). Serving the files from Traefik instead would need a file server anyway, so a container is the smaller change.
 
@@ -65,10 +60,10 @@ Element Web runs as a second container of the same stack (the image is nginx plu
 lxc:
   vmid: 131
   ip: 192.168.0.31
-  cores: 2
+  cores: 1
   memory: 1024
   swap: 256
-  disk_gb: 16
+  disk_gb: 8
   startup_order: 3
   pct_options:
     # Backups only. Must exist on Ymir before the guest is created:
@@ -128,7 +123,7 @@ volumes:
 
 ```toml
 [global]
-server_name = "matrix.kornoglab.fr"     # CANNOT be changed later
+server_name = "chat.kornoglab.fr"     # CANNOT be changed later
 database_path = "/var/lib/tuwunel"
 
 [global.configuration]
@@ -145,7 +140,7 @@ enable = false
 enable = true                           # sign-up needs the token in .env
 
 [global.well_known]
-client = "https://matrix.kornoglab.fr"  # lets Element X find the server
+client = "https://chat.kornoglab.fr"  # lets Element X find the server
 
 [global.database.backup]
 path = "/var/backups/tuwunel"
@@ -155,14 +150,14 @@ keep = 7
 signal_execute = ["server backup-database"]   # SIGUSR2 from the backup timer
 ```
 
-Key names and nesting follow the v2 example file. Check them against `tuwunel-example.toml` at the pinned tag at apply time; `error_on_unknown_opts` turns a typo into a start failure instead of a silent default. Open question 5 covers the one I could not confirm (`registration.token` through the environment; the fallback is `token_file`, see section 4).
+Key names and nesting follow the v2 example file. Check them against `tuwunel-example.toml` at the pinned tag at apply time; `error_on_unknown_opts` turns a typo into a start failure instead of a silent default. Open question 3 covers the one I could not confirm (`registration.token` through the environment; the fallback is `token_file`, see section 4).
 
 ### `matrix/element-config.json`
 
 ```json
 {
   "default_server_config": {
-    "m.homeserver": { "base_url": "https://matrix.kornoglab.fr", "server_name": "matrix.kornoglab.fr" }
+    "m.homeserver": { "base_url": "https://chat.kornoglab.fr", "server_name": "chat.kornoglab.fr" }
   },
   "disable_guests": true,
   "disable_custom_urls": true,
@@ -177,22 +172,28 @@ Key names and nesting follow the v2 example file. Check them against `tuwunel-ex
 New file `rproxy/traefik/dynamic/routes-matrix.yml`, deployed with `ansible-playbook site.yml --limit rproxy --tags stacks`:
 
 ```yaml
-# Matrix on the matrix guest (CT 131). LAN only: both routers use lan-only
-# (defined in routes-traefik.yml). The file provider does not expand variables.
+# Matrix on the matrix guest (CT 131). LAN only: both routers use lan-vpn
+# (defined below: LAN plus the WireGuard subnet). The file provider does not expand variables.
 http:
   routers:
     matrix:
-      rule: Host(`matrix.kornoglab.fr`)
+      rule: Host(`chat.kornoglab.fr`)
       entryPoints: [websecure]
       tls: {}
-      middlewares: [lan-only@file]
+      middlewares: [lan-vpn]
       service: matrix
     element:
       rule: Host(`element.kornoglab.fr`)
       entryPoints: [websecure]
       tls: {}
-      middlewares: [lan-only@file]
+      middlewares: [lan-vpn]
       service: element
+  middlewares:
+    lan-vpn:
+      ipAllowList:
+        sourceRange:
+          - 192.168.0.0/24
+          - 192.168.3.0/24   # WireGuard "wg  Asphodel" (UniFi). Add 192.168.7.0/24 only if "One-Click VPN" is used
   services:
     matrix:
       loadBalancer:
@@ -206,8 +207,17 @@ http:
 
 - One router per name carries everything (client API, `/.well-known/matrix/client`, `/_tuwunel/`). With the subdomain server_name no apex route and no `/.well-known` split are needed.
 - No port 8448 and no federation route. The Traefik `websecure` entry point (443) is the only one used. Media uploads are capped by Tuwunel (`max_request_size`, 24 MiB default); Traefik has no body limit by default.
-- **VPN caveat:** `lan-only` allows `192.168.0.0/24`. Traffic from VPN clients passes only if the VPN gives them an address in that range or masquerades them to a LAN address. Check how the VPN will present clients before you rely on it (open question 3).
-- [OWNER] UniFi Local DNS, two A records: `matrix.kornoglab.fr` and `element.kornoglab.fr`, both to `192.168.0.21` ([homelab.md](homelab.md#local-dns-for-kornoglabfr-unifi)). Phones on the VPN must use the UniFi gateway as DNS, or they will not resolve the names.
+- **VPN (read in UniFi on 2026-12-20, read only).** Two WireGuard servers exist: `wg  Asphodel` (`192.168.3.0/24`, port 51820, no VLAN) and `One-Click VPN` (`192.168.7.0/24`, port 51822). Both sit in the firewall zone `Vpn`, and the only Vpn <-> Internal policies are the built-in "Allow All Traffic" in both directions, so `192.168.3.0/24` and `192.168.7.0/24` can reach `192.168.0.21:443` today. No custom policy blocks it. Nothing says the VPN source is masqueraded, so Traefik is expected to see `192.168.3.x`, which `lan-only` (`192.168.0.0/24`) rejects with 403. Confirm with the first test from outside (step 13).
+- **`lan-only` or a new middleware: use a new one, `lan-vpn`** (above). `lan-only` is used today only by the Traefik dashboard (`routes-traefik.yml`). Widening it would also open that dashboard to VPN clients (basic auth still applies). If you want that, instead change `routes-traefik.yml`:
+  ```diff
+       lan-only:
+         ipAllowList:
+           sourceRange:
+             - 192.168.0.0/24
+  +          - 192.168.3.0/24
+  ```
+  and use `lan-only@file` in `routes-matrix.yml`. Recommendation: `lan-vpn`, so the dashboard stays LAN-only.
+- [OWNER] UniFi Local DNS, two A records: `chat.kornoglab.fr` and `element.kornoglab.fr`, both to `192.168.0.21` ([homelab.md](homelab.md#local-dns-for-kornoglabfr-unifi)). VPN DNS: neither WireGuard server hands out DNS in its UniFi settings (`dhcpd_dns_enabled: false`, no `dhcpd_dns_1`). The DNS line of a WireGuard client comes from its own config file, which was not read. Each VPN client config must set `DNS = 192.168.0.1` (the gateway holds the Local DNS records). Otherwise the names do not resolve.
 - The `*.kornoglab.fr` wildcard certificate already covers both names.
 
 ## 4. Accounts and secrets
@@ -217,7 +227,7 @@ http:
 - Fallback if the environment key is not read by v2.1.1: write the token to `matrix/registration-token` and set `token_file = "/etc/tuwunel/reg_token"` plus a read-only mount (upstream's own example uses `token_file`).
 - **First user is the admin** (`grant_admin_to_first_user`). So: [OWNER] register `owner` first, with the token, from Element Web. Then register the family accounts the same way and give each person the token in person.
 - After the last family member has an account, set `registration.enable = false` in `tuwunel.toml` and redeploy. Re-open it only when someone new joins. Registered users keep working.
-- More admins: `!admin users make-user-admin <username>` in the admin room (`#admins:matrix.kornoglab.fr`). Lost admin access: start once with `--execute "users make-user-admin <username>"` ([troubleshooting](https://tuwunel.chat/troubleshooting.html#lost-access-to-admin-room)).
+- More admins: `!admin users make-user-admin <username>` in the admin room (`#admins:chat.kornoglab.fr`). Lost admin access: start once with `--execute "users make-user-admin <username>"` ([troubleshooting](https://tuwunel.chat/troubleshooting.html#lost-access-to-admin-room)).
 
 **Every user must save their Element security key.** Messages in private rooms are end-to-end encrypted: only the devices of the participants can read them. If a user loses their only device or logs out everywhere without the key, **their old messages cannot be read again, and nobody (not the admin, not a backup) can fix that**. At first login Element asks to set up "secure backup": choose "Generate a security key", save it in a password manager (not in the chat). The server backup in section 6 does not replace it.
 
@@ -226,11 +236,11 @@ http:
 | Client | Setup | Notes |
 |---|---|---|
 | Element Web | `https://element.kornoglab.fr`, server already set by `default_server_config` | Works on the LAN and over the VPN |
-| Element (Android / iOS) | On the sign-in screen choose "Edit" / change server, enter `https://matrix.kornoglab.fr` | Classic app, works with any homeserver |
-| Element X (Android / iOS) | Account provider: `matrix.kornoglab.fr` | Needs: native sliding sync (Tuwunel has it), a valid HTTPS certificate (the Let's Encrypt wildcard is), the name resolvable from the phone (LAN DNS or VPN with the UniFi DNS) and `/.well-known/matrix/client` (set in `tuwunel.toml`). **Not verified:** whether Element X accepts password login on this server or insists on an OIDC login page. Tuwunel has a built-in OIDC server (it starts only when `well_known.client` is set), so the first test with a phone is part of step 9 |
+| Element (Android / iOS) | On the sign-in screen choose "Edit" / change server, enter `https://chat.kornoglab.fr` | Classic app, works with any homeserver |
+| Element X (Android / iOS) | Account provider: `chat.kornoglab.fr` | Needs: native sliding sync (Tuwunel has it), a valid HTTPS certificate (the Let's Encrypt wildcard is), the name resolvable from the phone (LAN DNS or VPN with the UniFi DNS) and `/.well-known/matrix/client` (set in `tuwunel.toml`). **Not verified:** whether Element X accepts password login on this server or insists on an OIDC login page. Tuwunel has a built-in OIDC server (it starts only when `well_known.client` is set), so the first test with a phone is part of step 9 |
 | Voice and video calls | Out of scope | Native LiveKit exists in Tuwunel 2.1 but needs a separate SFU. Not planned |
 
-Push notifications on phones normally go through the Element push gateway on the internet (Element's servers receive a "something happened" ping, not the content). With no internet exposure of this server that still works outbound from the phone side. If you want zero third parties, say so: Element X then has no push on iOS, and on Android needs UnifiedPush. Open question 4.
+Push notifications on phones normally go through the Element push gateway on the internet (Element's servers receive a "something happened" ping, not the content). With no internet exposure of this server that still works outbound from the phone side. Accepted by the owner: Element's push gateway (outbound only, sends no message content).
 
 ## 6. Backups
 
@@ -263,7 +273,7 @@ Pieces, modelled on `postgres-backup.timer` of the `db` guest:
 ## 7. Monitoring
 
 - **node_exporter:** automatic. `matrix` is in the `guests` group, so the `node_exporter` role installs it on the next run (`--tags nodeexporter`). Add `{ targets: ["192.168.0.31:9100"], labels: { host: matrix } }` to job `node` in `monitoring/prometheus/prometheus.yml`. The existing "guest not running" and "Target down" alerts then cover it.
-- **Blackbox:** add `https://matrix.kornoglab.fr` and `https://element.kornoglab.fr` to the `blackbox` targets (the comment there says a new route needs a line). `https://matrix.kornoglab.fr` answers 200 on `/` only if Tuwunel's landing page does; if it does not, use a second job probing `https://matrix.kornoglab.fr/_matrix/client/versions` (always 200, no login). Both feed the existing "Web name does not answer" alert and the certificate-expiry alert.
+- **Blackbox:** add `https://chat.kornoglab.fr` and `https://element.kornoglab.fr` to the `blackbox` targets (the comment there says a new route needs a line). `https://chat.kornoglab.fr` answers 200 on `/` only if Tuwunel's landing page does; if it does not, use a second job probing `https://chat.kornoglab.fr/_matrix/client/versions` (always 200, no login). Both feed the existing "Web name does not answer" alert and the certificate-expiry alert.
 - **Tuwunel metrics:** none to scrape (section 0). The container healthcheck (`docker ps`) plus the blackbox probe is the coverage.
 - **Logs:** Alloy ships the container logs to Loki (the `docker_host_log_tag` setting). Nothing to add.
 - Deploy: `ansible-playbook site.yml --limit monitoring --tags stacks`.
@@ -272,7 +282,7 @@ Pieces, modelled on `postgres-backup.timer` of the `db` guest:
 
 Nothing is built now. Alerts keep going to Discord. When wanted:
 
-- **Proxmox:** Datacenter > Notifications > add a "Webhook" target that POSTs to `https://matrix.kornoglab.fr/_matrix/client/v3/rooms/<room id>/send/m.room.message/<txn id>` with header `Authorization: Bearer <bot access token>`. Needs a dedicated bot user (register it with the token, then log in once to get an access token) and the bot invited to an unencrypted room (a bot cannot read or write encrypted rooms without extra software). The transaction id must differ for each message; check that Proxmox's templates can generate one, otherwise put a small receiver in between.
+- **Proxmox:** Datacenter > Notifications > add a "Webhook" target that POSTs to `https://chat.kornoglab.fr/_matrix/client/v3/rooms/<room id>/send/m.room.message/<txn id>` with header `Authorization: Bearer <bot access token>`. Needs a dedicated bot user: a normal account (register it with the token, log in once to get an access token), no appservice and the bot invited to an unencrypted room (a bot cannot read or write encrypted rooms without extra software). The transaction id must differ for each message; check that Proxmox's templates can generate one, otherwise put a small receiver in between.
 - **Grafana:** add a webhook contact point to a receiver such as `matrix-alertmanager-receiver` (small Go service, translates the Alertmanager-style webhook into a room message), or `matrix-hookshot` (bridge with generic webhooks, heavier). The receiver would be a third container on the `matrix` guest. Check both projects' current releases when starting.
 - Prefer one extra contact point beside Discord, so an outage of the chat server does not silence alerts.
 
@@ -280,7 +290,7 @@ Nothing is built now. Alerts keep going to Discord. When wanted:
 
 All commands from `ansible/` unless noted. Merge this plan first, then do the files in a second PR (`matrix/`, `host_vars/matrix.yml`, role `matrix_backup`, the route, Prometheus lines, README and docs updates).
 
-1. Owner decisions (section "Open questions"). In particular confirm `matrix.kornoglab.fr`.
+1. Owner answers to the open questions (VPN choice and DNS).
 2. Files PR: `matrix/{docker-compose.yml,tuwunel.toml,element-config.json,make-secrets.sh}`, `ansible/host_vars/matrix.yml`, inventory entry, role `matrix_backup`, `routes-matrix.yml`, Prometheus edits, new row in `docs/ip-inventory.md` (`.31`, VMID 131) and `docs/homelab.md`.
 3. [OWNER] Secrets (YubiKey): `git secret reveal && matrix/make-secrets.sh && git secret add matrix/.env && git secret hide`, then commit `matrix/.env.secret` and `.gitsecret/paths/mapping.cfg`.
 4. [OWNER] On Ymir: create the folder `/volume1/data/matrix` (mode like `postgres_backup`).
@@ -304,11 +314,10 @@ Nothing outside the new guest changes except the route file, two DNS records and
 
 ## Open questions for the owner
 
-1. **server_name:** `matrix.kornoglab.fr` (recommended) or `kornoglab.fr`? Cannot be changed later without an empty database.
-2. **IP and VMID:** `.31` / `131` free in the UniFi client list? (Not seen in the repo inventory.)
-3. **VPN:** which VPN, and does it give clients an address in `192.168.0.0/24` (or masquerade to the gateway)? Otherwise `lan-only` must also allow the VPN subnet. Does it push the UniFi gateway as DNS?
-4. **Phone push notifications:** accept Element's push gateway on the internet (outbound only), or no push?
-5. **Config keys** (`registration.token` from the environment, nesting of the v2 file): confirmed only against the example file, not run. Step 6 checks it; fallback is `token_file`.
-6. **Sizing:** 1 GB RAM / 16 GB disk is a starting guess. How many users and how much media (photos in chats)? Large media would justify a bind mount to Ymir for the `media/` folder.
-7. **Element X login:** password or OIDC? Only a test settles it (step 9).
-8. **Ymir folder** `/volume1/data/matrix` and its Hyper Backup tick: yours to do in DSM.
+Answered and applied above: server_name (`chat.kornoglab.fr`), `.31` / VMID 131 free, push gateway accepted, sizing (2 users, little media).
+
+1. **Which VPN do you use**, `wg  Asphodel` (`192.168.3.0/24`) or `One-Click VPN` (`192.168.7.0/24`)? The plan allows only `192.168.3.0/24`.
+2. **VPN DNS:** does your WireGuard client config set `DNS = 192.168.0.1`? UniFi itself pushes none.
+3. **Config keys** (`registration.token` from the environment, nesting of the v2 file): confirmed only against the example file, not run. Step 6 checks it; fallback is `token_file`.
+4. **Element X login:** password or OIDC? Only a test settles it (step 9).
+5. **Ymir folder** `/volume1/data/matrix` and its Hyper Backup tick: yours to do in DSM.
