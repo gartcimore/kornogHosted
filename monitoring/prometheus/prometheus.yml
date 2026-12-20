@@ -54,7 +54,7 @@ scrape_configs:
           - https://bazarr.kornoglab.fr
           - https://books.kornoglab.fr
           - https://chat.kornoglab.fr/_matrix/client/versions
-          - https://element.kornoglab.fr
+          - https://chat.kornoglab.fr/
           - https://grafana.kornoglab.fr
           - https://ha.kornoglab.fr
           - https://homarr.kornoglab.fr

@@ -1,20 +1,38 @@
-# Matrix on the matrix guest (CT 131, 192.168.0.31). LAN only: both routers use lan-vpn
+# Matrix on the matrix guest (CT 131, 192.168.0.31). LAN only: all routers use lan-vpn
 # (LAN plus the WireGuard subnet). The file provider does not expand variables.
+# chat.kornoglab.fr serves both the Element Web UI and the Matrix API; element.kornoglab.fr
+# only redirects to chat.
 http:
   routers:
-    matrix:
-      rule: Host(`chat.kornoglab.fr`)
+    # Client API, Tuwunel's own endpoints and discovery. Higher priority than the catch-all.
+    matrix-api:
+      rule: Host(`chat.kornoglab.fr`) && (PathPrefix(`/_matrix`) || PathPrefix(`/_tuwunel`) || PathPrefix(`/.well-known/matrix`))
+      priority: 100
       entryPoints: [websecure]
       tls: {}
       middlewares: [lan-vpn]
       service: matrix
-    element:
-      rule: Host(`element.kornoglab.fr`)
+    # Everything else on chat.kornoglab.fr is the Element Web UI.
+    matrix-element:
+      rule: Host(`chat.kornoglab.fr`)
+      priority: 10
       entryPoints: [websecure]
       tls: {}
       middlewares: [lan-vpn]
       service: element
+    # Old Element name: permanent redirect to chat.
+    element-redirect:
+      rule: Host(`element.kornoglab.fr`)
+      entryPoints: [websecure]
+      tls: {}
+      middlewares: [lan-vpn, element-to-chat]
+      service: element
   middlewares:
+    element-to-chat:
+      redirectRegex:
+        regex: "^https://element\\.kornoglab\\.fr/?.*"
+        replacement: "https://chat.kornoglab.fr/"
+        permanent: true
     lan-vpn:
       ipAllowList:
         sourceRange:
