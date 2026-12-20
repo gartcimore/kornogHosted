@@ -1,6 +1,6 @@
 # Matrix chat server: runbook (Tuwunel + Element Web, LAN only)
 
-**Status (2026-12-20): files written on branch `feat/matrix`, not merged, nothing applied yet.** The guest does not exist, the route is not deployed. The sections below were the plan; the files they describe now exist in the repo and the sketches are the real files. Config keys were checked against `tuwunel-example.toml` at tag v2.1.1. Steps marked [OWNER] are done by you (the `-K` play on orisa needs orisa's sudo password).
+**Status (2026-12-20): applied from branch `feat/matrix` (not merged). Guest 131 runs, the stack answers on the LAN through Traefik, the backup ran once. No account exists yet; phone and VPN tests are open.** The sections below were the plan; the files they describe now exist in the repo and the sketches are the real files. Config keys were checked against `tuwunel-example.toml` at tag v2.1.1. Steps marked [OWNER] are done by you (the `-K` play on orisa needs orisa's sudo password).
 
 Goal: a private chat server for the owner and family. Reached on the LAN, and later through a VPN into the LAN. No federation, nothing exposed to the internet, no port 8448, no public DNS.
 
@@ -325,11 +325,17 @@ Answered and applied above: server_name (`chat.kornoglab.fr`), `.31` / VMID 131 
 
 | Step | State |
 |---|---|
-| Files on `feat/matrix` (`matrix/`, `host_vars/matrix.yml`, inventory, role `matrix_backup`, `routes-matrix.yml`, Prometheus lines, docs) | written |
-| `matrix/.env.secret` (registration token, git-secret) | created and hidden; commit it with `.gitsecret/paths/mapping.cfg` |
-| UniFi A records `chat` and `element` to `192.168.0.21` | created in UniFi 2026-12-20 via API (both `192.168.0.21`) |
-| Guest creation (`-K` play on orisa) | [OWNER], not done |
-| Stack, route, backup timer, monitoring deploy | after the guest exists |
-| Restore test, phone tests, closing registration | not done |
+| Files on `feat/matrix` | written, applied |
+| `matrix/.env.secret` (registration token, git-secret) | committed |
+| UniFi A records `chat` and `element` to `192.168.0.21` | created via API |
+| Guest 131 (`-K` play, owner) | created, running |
+| Stack `matrix` (tuwunel v2.1.1, element v1.12.38) and `alloy` | enabled and running; no unknown-option error, listener on 8008 |
+| Route (`rproxy`) | deployed; `https://chat.kornoglab.fr/_matrix/client/versions` and `https://element.kornoglab.fr` answer 200 from the LAN |
+| Monitoring | node target `matrix` and both blackbox probes are `up`. Note: after changing `prometheus.yml` the single-file bind mount goes stale, so `docker restart prometheus` on the monitoring guest was needed (a HUP reload read the old file) |
+| Backup | `systemctl start matrix-backup.service` ran: Tuwunel backup id 1 in `/mnt/ymir-matrix/db`, visible on Ymir `/volume1/data/matrix/db` (owner 100000). `media/` is empty because no media exists yet |
+| Accounts | none; owner registers first (admin) |
+| Restore test, Element X / phone test, VPN test, closing registration, alert-reaches-Discord test | not done |
 
-Backup role details: `ansible/roles/matrix_backup` (script `matrix-backup`, timer 03:45, failure alert `matrix-failure-notify@` to Discord with the webhook of `nut/discord.env`). The `matrix` play in `site.yml` applies it with `--tags matrixbackup`. The script needs the `matrix` stack running.
+Get the token without printing it in a chat: in your own terminal, from the repo with `matrix/.env` revealed, `grep ^TUWUNEL_REGISTRATION__TOKEN= matrix/.env | cut -d= -f2 | wl-copy` (or `git secret cat matrix/.env`).
+
+Backup role details: `ansible/roles/matrix_backup` (script `matrix-backup`, timer 03:45, failure alert `matrix-failure-notify@` to Discord with the webhook of `nut/discord.env`). The `matrix` play in `site.yml` applies it with `--tags matrixbackup`.
