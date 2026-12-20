@@ -327,7 +327,7 @@ Answered and applied above: server_name (`chat.kornoglab.fr`), `.31` / VMID 131 
 |---|---|
 | Files on `feat/matrix` (`matrix/`, `host_vars/matrix.yml`, inventory, role `matrix_backup`, `routes-matrix.yml`, Prometheus lines, docs) | written |
 | `matrix/.env.secret` (registration token, git-secret) | created and hidden; commit it with `.gitsecret/paths/mapping.cfg` |
-| UniFi A records `chat` and `element` to `192.168.0.21` | see the report of the session that applied this |
+| UniFi A records `chat` and `element` to `192.168.0.21` | created in UniFi 2026-12-20 via API (both `192.168.0.21`) |
 | Guest creation (`-K` play on orisa) | [OWNER], not done |
 | Stack, route, backup timer, monitoring deploy | after the guest exists |
 | Restore test, phone tests, closing registration | not done |
