@@ -40,6 +40,9 @@ services:
       PAPERLESS_DB_POOLSIZE: "8"
       # Broker: keys limited to this prefix by the Valkey ACL (role valkey_server).
       PAPERLESS_REDIS_PREFIX: "paperless:"
+      # Reject a file whose checksum is already in Paperless (trash included) instead
+      # of importing a second copy. Paperless 3.x imports duplicates by default.
+      PAPERLESS_CONSUMER_DELETE_DUPLICATES: "true"
       # The consume folder is on NFS and is written over SMB: no inotify there.
       PAPERLESS_CONSUMER_POLLING_INTERVAL: "30"
       PAPERLESS_CONSUMER_RECURSIVE: "true"
