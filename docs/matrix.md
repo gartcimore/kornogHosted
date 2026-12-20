@@ -1,6 +1,6 @@
 # Matrix chat server: runbook (Tuwunel + Element Web, LAN only)
 
-**Status (2026-12-20): applied from branch `feat/matrix` (not merged). Guest 131 runs, the stack answers on the LAN through Traefik, the backup ran once. No account exists yet; phone and VPN tests are open.** The sections below were the plan; the files they describe now exist in the repo and the sketches are the real files. Config keys were checked against `tuwunel-example.toml` at tag v2.1.1. Steps marked [OWNER] are done by you (the `-K` play on orisa needs orisa's sudo password).
+**Status (2026-12-20): applied from branch `feat/matrix` (not merged). Guest 131 runs, the stack answers on the LAN through Traefik, the backup ran once. Accounts `@gart` and `@chas` exist and are both server admins; registration is closed. Phone and VPN tests are open.** The sections below were the plan; the files they describe now exist in the repo and the sketches are the real files. Config keys were checked against `tuwunel-example.toml` at tag v2.1.1. Steps marked [OWNER] are done by you (the `-K` play on orisa needs orisa's sudo password).
 
 Goal: a private chat server for the owner and family. Reached on the LAN, and later through a VPN into the LAN. No federation, nothing exposed to the internet, no port 8448, no public DNS.
 
@@ -333,9 +333,15 @@ Answered and applied above: server_name (`chat.kornoglab.fr`), `.31` / VMID 131 
 | Route (`rproxy`) | deployed; `https://chat.kornoglab.fr/_matrix/client/versions` and `https://element.kornoglab.fr` answer 200 from the LAN |
 | Monitoring | node target `matrix` and both blackbox probes are `up`. Note: after changing `prometheus.yml` the single-file bind mount goes stale, so `docker restart prometheus` on the monitoring guest was needed (a HUP reload read the old file) |
 | Backup | `systemctl start matrix-backup.service` ran: Tuwunel backup id 1 in `/mnt/ymir-matrix/db`, visible on Ymir `/volume1/data/matrix/db` (owner 100000). `media/` is empty because no media exists yet |
-| Accounts | none; owner registers first (admin) |
+| Accounts | `@gart:chat.kornoglab.fr` (first user, admin) and `@chas:chat.kornoglab.fr`, registered by the owner. 2026-12-20: chas made admin with the one-time container `docker compose run --rm --no-deps tuwunel --maintenance --execute "users make-user-admin chas" --execute "server shutdown"` (stack stopped first; same command for gart answered "granted admin privileges"). `users list-users` shows exactly these two accounts |
+| Registration | closed 2026-12-20 (`registration.enable = false`); `POST /_matrix/client/v3/register` answers 403 `M_FORBIDDEN` |
 | Restore test, Element X / phone test, VPN test, closing registration, alert-reaches-Discord test | not done |
 
 Get the token without printing it in a chat: in your own terminal, from the repo with `matrix/.env` revealed, `grep ^TUWUNEL_REGISTRATION__TOKEN= matrix/.env | cut -d= -f2 | wl-copy` (or `git secret cat matrix/.env`).
 
 Backup role details: `ansible/roles/matrix_backup` (script `matrix-backup`, timer 03:45, failure alert `matrix-failure-notify@` to Discord with the webhook of `nut/discord.env`). The `matrix` play in `site.yml` applies it with `--tags matrixbackup`.
+
+### Admin and registration how-to
+
+- Another admin, when an admin exists: in the admin room, `!admin users make-user-admin <username>`. Without console access: stop the stack (`systemctl stop matrix`), then in `/opt/matrix` run `docker compose run --rm --no-deps -T tuwunel --maintenance --execute "users make-user-admin <username>" --execute "server shutdown"`, then `systemctl start matrix`.
+- Temporarily reopen registration for a new user: set `enable = true` under `[global.registration]` in `matrix/tuwunel.toml`, `ansible-playbook site.yml --limit matrix --tags stacks`, register in Element with the token, then set it back to `false` and redeploy. Check with `curl -s -X POST -H 'Content-Type: application/json' -d '{}' https://chat.kornoglab.fr/_matrix/client/v3/register` (403 = closed, 401 with the token flow = open).

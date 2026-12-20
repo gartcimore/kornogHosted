@@ -15,7 +15,7 @@ port = [8008]
 enable = false
 
 [global.registration]
-enable = true                         # sign-up only with the token; set false once everyone has an account
+enable = false                        # closed 2026-12-20; to add a user: set true, redeploy, register with the token, set false again
 
 [global.well_known]
 client = "https://chat.kornoglab.fr"  # lets Element X find the server
