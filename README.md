@@ -94,6 +94,7 @@ git commit -m "re-encrypt secrets for new member"
 | [ip-inventory.md](docs/ip-inventory.md) | LAN address inventory |
 | [orisa-proxmox-setup.md](docs/orisa-proxmox-setup.md) | Proxmox host setup guide |
 | [monitoring.md](docs/monitoring.md) | Monitoring stack |
+| [matrix-plan.md](docs/matrix-plan.md) | Matrix chat (Tuwunel + Element Web, LAN only): plan, not applied |
 | [paperless.md](docs/paperless.md) | Paperless-ngx and Valkey runbook |
 | [traefik-dashboard.md](docs/traefik-dashboard.md) | Traefik dashboard behind basic auth |
 | [ymir-backup.md](docs/ymir-backup.md) | Ymir USB backup and restore |
