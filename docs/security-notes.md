@@ -1,0 +1,32 @@
+# Security notes
+
+## Sonarr and Radarr API keys (rotated 2026-12-21)
+
+The keys leaked through Traefik access logs: Homarr calls the arr apps through Traefik with `?apikey=` in the URL. They are not stored in this repo. They live in the apps' own data on the `arr` guest (`/docker/appdata`).
+
+| Consumer | Where the key is stored | How to change it |
+|---|---|---|
+| Sonarr / Radarr | `/docker/appdata/<app>/config.xml` (`<ApiKey>`) | Edit the file, `docker restart <app>` (or Settings > General in the UI) |
+| Prowlarr | Settings > Apps (Sonarr, Radarr), in `prowlarr.db` | UI, or `PUT /api/v1/applications/<id>` with the new `apiKey` field |
+| Bazarr | `/docker/appdata/bazarr/config/config.yaml` (`sonarr:` and `radarr:` sections, `apikey`) | Edit, `docker restart bazarr` |
+| Seerr | `/docker/appdata/seerr/settings.json` (`sonarr[]`, `radarr[]`, `apiKey`) | Settings > Services in the UI, or edit and restart |
+| Homarr | integrations Sonarr and Radarr, secret `apiKey` in `/docker/appdata/homarr/db/db.sqlite` (AES-256-CBC with `SECRET_ENCRYPTION_KEY`, format `<cipher hex>.<iv hex>`) | Edit the integration in the Homarr UI. The MCP has no update tool |
+
+Not consumers: Home Assistant (no sonarr/radarr integration), Jellyfin, Lidarr, monitoring (Prometheus only probes the public URLs without a key).
+
+To rotate: generate `openssl rand -hex 16`, replace the old value in every row above, restart, then check that the old key returns 401 on `/<app>/api/v3/system/status`, Prowlarr's app test is green, and the Homarr widgets show data.
+
+## Traefik access logs
+
+Routers `sonarr`, `radarr`, `prowlarr`, `bazarr` and `lidarr` in `rproxy/traefik/dynamic/routes-arr.yml` set `observability.accessLogs: false`, so a client that sends `?apikey=` never writes it to the log (Traefik 3.7). Any new router whose clients pass secrets in the URL needs the same. Headers are not logged by default. Loki (monitoring guest) keeps logs shipped by Alloy before this change, which contain the old, now invalid, keys.
+
+## Paperless database password (rotated 2026-12-21)
+
+Stored in `postgres/db-passwords.env` (`PG_PASSWORD_PAPERLESS`) and `paperless/.env` (`PAPERLESS_DBPASS`), both git-secret files. Both must hold the same value. Rotate: change both, `git secret hide`, then
+
+```bash
+ansible-playbook site.yml --limit db --tags postgres
+ansible-playbook site.yml --limit paperless --tags stacks
+```
+
+The postgres role changes the role password, the stack deploy restarts Paperless with the new `.env`. Check that the old password is rejected and `docker logs paperless` shows no `OperationalError`.
