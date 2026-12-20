@@ -79,6 +79,23 @@
         apply:
           tags: [stacks]
       tags: [stacks]
+
+# Nightly Tuwunel backup to Ymir. Needs the stack running (docker) and nut/discord.env.
+- name: Matrix backup
+  hosts: matrix
+  become: true
+  tasks:
+    - name: Wait for the guest to accept SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+      tags: [always]
+    - name: Matrix backup timer
+      ansible.builtin.include_role:
+        name: matrix_backup
+        apply:
+          tags: [matrixbackup]
+      tags: [matrixbackup]
+
 - name: Native guest software
   hosts: native_guests:!valkey
   tasks:

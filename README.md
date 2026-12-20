@@ -10,6 +10,7 @@ Infrastructure as code for the kornoglab homelab: Ansible that builds the Proxmo
 | [rproxy/](rproxy/) | Traefik on the `rproxy` guest. Routes are files in `rproxy/traefik/dynamic/` |
 | [monitoring/](monitoring/), [alloy/](alloy/) | Prometheus, Loki, Grafana, exporters and the log agent |
 | [paperless/](paperless/), [valkey/](valkey/), [postgres/](postgres/) | Paperless-ngx and the shared Valkey and PostgreSQL secrets and samples |
+| [matrix/](matrix/) | Matrix chat stack (Tuwunel + Element Web), see [docs/matrix.md](docs/matrix.md) |
 | [arr/](arr/), [jellyfin/](jellyfin/) | Media stacks |
 | [acme/](acme/) | Let's Encrypt wildcard certificate via acme.sh + OVH DNS-01 (runs on Ymir) |
 | [zigbee2mqtt/](zigbee2mqtt/) | Zigbee2MQTT for the `zigbee` guest, see [docs/zigbee2mqtt-migration.md](docs/zigbee2mqtt-migration.md) |
@@ -94,7 +95,7 @@ git commit -m "re-encrypt secrets for new member"
 | [ip-inventory.md](docs/ip-inventory.md) | LAN address inventory |
 | [orisa-proxmox-setup.md](docs/orisa-proxmox-setup.md) | Proxmox host setup guide |
 | [monitoring.md](docs/monitoring.md) | Monitoring stack |
-| [matrix-plan.md](docs/matrix-plan.md) | Matrix chat (Tuwunel + Element Web, LAN only): plan, not applied |
+| [matrix.md](docs/matrix.md) | Matrix chat (Tuwunel + Element Web, LAN only): runbook, files written, not yet applied |
 | [paperless.md](docs/paperless.md) | Paperless-ngx and Valkey runbook |
 | [traefik-dashboard.md](docs/traefik-dashboard.md) | Traefik dashboard behind basic auth |
 | [ymir-backup.md](docs/ymir-backup.md) | Ymir USB backup and restore |

@@ -1,6 +1,6 @@
-# Matrix chat server: plan (Tuwunel + Element Web, LAN only)
+# Matrix chat server: runbook (Tuwunel + Element Web, LAN only)
 
-**Status: plan, nothing applied (2026-12-20).** Steps marked [OWNER] are done by you. Nothing here creates a guest, a DNS record or a route until you run the steps in section 9.
+**Status (2026-12-20): files written on branch `feat/matrix`, not merged, nothing applied yet.** The guest does not exist, the route is not deployed. The sections below were the plan; the files they describe now exist in the repo and the sketches are the real files. Config keys were checked against `tuwunel-example.toml` at tag v2.1.1. Steps marked [OWNER] are done by you (the `-K` play on orisa needs orisa's sudo password).
 
 Goal: a private chat server for the owner and family. Reached on the LAN, and later through a VPN into the LAN. No federation, nothing exposed to the internet, no port 8448, no public DNS.
 
@@ -52,11 +52,11 @@ A bot, if wanted later, is a normal user account with an access token (section 8
 
 Element Web runs as a second container of the same stack (the image is nginx plus static files and one `config.json`). Serving the files from Traefik instead would need a file server anyway, so a container is the smaller change.
 
-### `ansible/host_vars/matrix.yml` (sketch)
+### `ansible/host_vars/matrix.yml` (the repo file is the reference; this is the shape)
 
 ```yaml
 ---
-# Matrix: Tuwunel + Element Web, LAN only. Plan: docs/matrix-plan.md
+# Matrix: Tuwunel + Element Web, LAN only. Runbook: docs/matrix.md
 lxc:
   vmid: 131
   ip: 192.168.0.31
@@ -90,7 +90,7 @@ compose_stacks:
 
 Also: add `matrix:` under `guests` in `ansible/inventory/hosts.yml` (the guests group). Not under `native_guests`.
 
-### `matrix/docker-compose.yml` (sketch)
+### `matrix/docker-compose.yml` (as in the repo)
 
 ```yaml
 services:
@@ -320,3 +320,16 @@ Answered and applied above: server_name (`chat.kornoglab.fr`), `.31` / VMID 131 
 
 3. **Config keys** (`registration.token` from the environment, nesting of the v2 file): confirmed only against the example file, not run. Step 6 checks it; fallback is `token_file`.
 4. **Element X login:** password or OIDC? Only a test settles it (step 9).
+
+## Status of the apply (2026-12-20)
+
+| Step | State |
+|---|---|
+| Files on `feat/matrix` (`matrix/`, `host_vars/matrix.yml`, inventory, role `matrix_backup`, `routes-matrix.yml`, Prometheus lines, docs) | written |
+| `matrix/.env.secret` (registration token, git-secret) | created and hidden; commit it with `.gitsecret/paths/mapping.cfg` |
+| UniFi A records `chat` and `element` to `192.168.0.21` | see the report of the session that applied this |
+| Guest creation (`-K` play on orisa) | [OWNER], not done |
+| Stack, route, backup timer, monitoring deploy | after the guest exists |
+| Restore test, phone tests, closing registration | not done |
+
+Backup role details: `ansible/roles/matrix_backup` (script `matrix-backup`, timer 03:45, failure alert `matrix-failure-notify@` to Discord with the webhook of `nut/discord.env`). The `matrix` play in `site.yml` applies it with `--tags matrixbackup`. The script needs the `matrix` stack running.

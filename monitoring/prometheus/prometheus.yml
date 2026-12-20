@@ -25,6 +25,7 @@ scrape_configs:
       - { targets: ["192.168.0.27:9100"], labels: { host: monitoring } }
       - { targets: ["192.168.0.28:9100"], labels: { host: paperless } }
       - { targets: ["192.168.0.29:9100"], labels: { host: valkey } }
+      - { targets: ["192.168.0.31:9100"], labels: { host: matrix } }
     relabel_configs:
       - source_labels: [host]
         target_label: instance
@@ -52,6 +53,8 @@ scrape_configs:
       - targets:
           - https://bazarr.kornoglab.fr
           - https://books.kornoglab.fr
+          - https://chat.kornoglab.fr/_matrix/client/versions
+          - https://element.kornoglab.fr
           - https://grafana.kornoglab.fr
           - https://ha.kornoglab.fr
           - https://homarr.kornoglab.fr

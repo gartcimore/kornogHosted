@@ -1,0 +1,40 @@
+---
+# Guest definition, read by the lxc_guest role on orisa. It is applied only
+# when the guest is created. Changing it later does not modify a running guest.
+# Matrix: Tuwunel + Element Web, LAN only. Runbook: docs/matrix.md
+lxc:
+  vmid: 131
+  ip: 192.168.0.31
+  cores: 1
+  memory: 1024
+  swap: 256
+  disk_gb: 8
+  # After rproxy and db (1). Nothing else is needed.
+  startup_order: 3
+  pct_options:
+    # Backups only (the database stays on the guest disk: RocksDB must not run on NFS).
+    # A bind mount, so vzdump skips it. The folder must exist on Ymir before the guest
+    # is created (docs/matrix.md).
+    mp0: /mnt/dataYmir/matrix,mp=/mnt/ymir-matrix
+
+ansible_host: "{{ lxc.ip }}"
+
+# Tag the Docker logs with the container name (read by the alloy stack below).
+docker_host_log_tag: true
+
+# matrix/.env is encrypted with git-secret: run `git secret reveal` before the
+# playbook, see matrix/make-secrets.sh.
+compose_stacks:
+  - name: matrix
+    systemd_unit: matrix
+    files:
+      - { src: "{{ playbook_dir }}/../matrix/docker-compose.yml", dest: docker-compose.yml }
+      - { src: "{{ playbook_dir }}/../matrix/tuwunel.toml", dest: tuwunel.toml }
+      - { src: "{{ playbook_dir }}/../matrix/element-config.json", dest: element-config.json }
+      - { src: "{{ playbook_dir }}/../matrix/.env", dest: .env, mode: "0600" }
+  # Log agent, same stack as on the other Docker guests.
+  - name: alloy
+    systemd_unit: alloy
+    files:
+      - { src: "{{ playbook_dir }}/../alloy/docker-compose.yml", dest: docker-compose.yml }
+      - { src: "{{ playbook_dir }}/../alloy/config.alloy", dest: config.alloy }

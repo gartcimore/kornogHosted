@@ -1,0 +1,28 @@
+# Tuwunel v2.1.1. Keys checked against tuwunel-example.toml at that tag.
+# No secret here: the registration token comes from .env (TUWUNEL_REGISTRATION__TOKEN).
+[global]
+server_name = "chat.kornoglab.fr"     # CANNOT be changed later without an empty database
+database_path = "/var/lib/tuwunel"
+
+[global.configuration]
+error_on_unknown_opts = true          # a misspelled key stops the start instead of being ignored
+
+[global.http.listen]
+address = ["0.0.0.0"]                 # Docker needs this
+port = [8008]
+
+[global.federation]
+enable = false
+
+[global.registration]
+enable = true                         # sign-up only with the token; set false once everyone has an account
+
+[global.well_known]
+client = "https://chat.kornoglab.fr"  # lets Element X find the server
+
+[global.database.backup]
+path = "/var/backups/tuwunel"
+keep = 7
+
+[global.admin]
+signal_execute = ["server backup-database"]   # SIGUSR2 from the matrix-backup timer

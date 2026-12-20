@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Tell Discord that %i failed
+
+[Service]
+Type=oneshot
+ExecStart={{ matrix_backup_sbin }}/matrix-notify %i
