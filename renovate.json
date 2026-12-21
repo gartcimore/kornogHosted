@@ -21,7 +21,9 @@
   "labels": [
     "image-update"
   ],
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "packageRules": [
     {
       "description": "Major updates wait for a tick on the Dependency Dashboard.",
