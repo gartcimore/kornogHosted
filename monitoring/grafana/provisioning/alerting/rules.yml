@@ -600,3 +600,89 @@ groups:
             type: gt
             params:
             - 85
+  # Security updates (docs/security-review-2026-12.md). node_exporter's apt and reboot
+  # metrics come from prometheus-node-exporter-collectors (textfile, already installed).
+  - uid: security-updates-stuck
+    title: Security updates pending for over 36 hours
+    condition: C
+    for: 36h
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: '{{ $labels.instance }} has had Debian security updates waiting for 36 hours: unattended-upgrades is not applying them (see /var/log/unattended-upgrades/).'
+    labels:
+      severity: warning
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: sum by (instance) (apt_upgrades_pending{origin=~".*security.*"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: reboot-required-14d
+    title: Reboot pending for over 14 days
+    condition: C
+    for: 336h
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: '{{ $labels.instance }} has needed a reboot for 14 days (a library or service update is not active yet).'
+    labels:
+      severity: warning
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: node_reboot_required
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0

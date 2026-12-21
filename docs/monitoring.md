@@ -41,6 +41,8 @@ All go to the Discord webhook already used by `nut` and `disk_alert`, through on
 | NAS disk temperature above 55 C | `diskTemperature`, 10 minutes. Needs SNMP |
 | NAS memory above 85 % | Memory used without buffers and cache, from the `ucd_memory` module (`memTotalReal`, `memAvailReal`, `memBuffer`, `memCached`), 10 minutes. Needs SNMP |
 | Certificate expires in under 14 days | `traefik_tls_certs_not_after`. No data also alerts, so a missing metric does not hide an expiring certificate |
+| Security updates pending for over 36 hours | `apt_upgrades_pending` with a security origin, per host (node_exporter textfile collector). Fires when unattended-upgrades does not apply them. See [security-review-2026-12.md](security-review-2026-12.md) |
+| Reboot pending for over 14 days | `node_reboot_required` is 1 for 14 days |
 
 Not covered: "backup job failed". `pve-exporter` does not report vzdump results. Proxmox's own Discord notification for backups remains the path for that. `disk_alert` and `boot_alert` stay as they are: they work when monitoring is down.
 
