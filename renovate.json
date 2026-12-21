@@ -1,0 +1,121 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "docker:pinDigests"
+  ],
+  "enabledManagers": [
+    "docker-compose"
+  ],
+  "includePaths": [
+    "arr/**",
+    "alloy/**"
+  ],
+  "timezone": "Europe/Paris",
+  "schedule": [
+    "before 8am on monday"
+  ],
+  "prConcurrentLimit": 4,
+  "minimumReleaseAge": "3 days",
+  "automerge": false,
+  "labels": [
+    "image-update"
+  ],
+  "dependencyDashboard": true,
+  "packageRules": [
+    {
+      "description": "Major updates wait for a tick on the Dependency Dashboard.",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "linuxserver.io tags: 4.0.20.3014-ls5 (sonarr, radarr, prowlarr, lidarr).",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "lscr.io/linuxserver/sonarr",
+        "lscr.io/linuxserver/radarr",
+        "lscr.io/linuxserver/prowlarr",
+        "lscr.io/linuxserver/lidarr"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-ls(?<revision>\\d+)$"
+    },
+    {
+      "description": "linuxserver.io tags: v1.6.2-ls372 (bazarr).",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "lscr.io/linuxserver/bazarr"
+      ],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ls(?<revision>\\d+)$"
+    },
+    {
+      "description": "linuxserver.io tags: 5.3.1_v2.1.3-ls495 (qbittorrent). Ignores the libtorrentv1-* tags.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "lscr.io/linuxserver/qbittorrent"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)_v(?<build>\\d+)\\.\\d+\\.\\d+-ls(?<revision>\\d+)$"
+    },
+    {
+      "description": "Gluetun: stable v3.x.y only. 'latest', pr-* and -rc tags are ignored.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "qmcgaw/gluetun"
+      ],
+      "allowedVersions": "/^v3\\.\\d+\\.\\d+$/"
+    },
+    {
+      "description": "Weekly rebuilds of the linuxserver *arr images and Bazarr: one PR for the whole group, applied together.",
+      "matchPackageNames": [
+        "lscr.io/linuxserver/sonarr",
+        "lscr.io/linuxserver/radarr",
+        "lscr.io/linuxserver/prowlarr",
+        "lscr.io/linuxserver/lidarr",
+        "lscr.io/linuxserver/bazarr"
+      ],
+      "matchUpdateTypes": [
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "groupName": "arr apps (rebuilds and patches)"
+    },
+    {
+      "description": "Apps with a one-way database migration or a breaking-change log: own PR, backup first (docs/arr-updates.md).",
+      "matchPackageNames": [
+        "lscr.io/linuxserver/sonarr",
+        "lscr.io/linuxserver/radarr",
+        "lscr.io/linuxserver/prowlarr",
+        "lscr.io/linuxserver/lidarr",
+        "lscr.io/linuxserver/bazarr",
+        "ghcr.io/homarr-labs/homarr",
+        "ghcr.io/seerr-team/seerr"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "addLabels": [
+        "needs-backup"
+      ]
+    },
+    {
+      "description": "gluetun and qbittorrent share a network namespace: update them in the same window.",
+      "matchPackageNames": [
+        "qmcgaw/gluetun",
+        "lscr.io/linuxserver/qbittorrent",
+        "ghcr.io/brunoorsolon/gluetun-qbt-watchdog"
+      ],
+      "groupName": "vpn and torrent"
+    }
+  ]
+}

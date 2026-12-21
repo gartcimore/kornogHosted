@@ -161,6 +161,24 @@
           tags: [nodeexporter]
       tags: [nodeexporter]
 
+# Opt-in: never runs unless asked (`--tags imagemetrics`). Daily textfile metrics for
+# node_exporter: image age and "merged but not applied" per container. Read-only.
+# Alert rules: monitoring/grafana/provisioning/alerting/rules-arr-updates.yml.
+- name: Image metrics of the arr stack
+  hosts: arr
+  become: true
+  tasks:
+    - name: Wait for the guest to accept SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+      tags: [always]
+    - name: Image age and drift metrics
+      ansible.builtin.include_role:
+        name: stack_image_metrics
+        apply:
+          tags: [imagemetrics]
+      tags: [imagemetrics, never]
+
 # Opt-in: never runs unless asked (`--tags ymir`), because it restarts the
 # containers on Ymir when a file changed. Needs `git secret reveal` first.
 - name: Stacks on Ymir (Synology DSM)

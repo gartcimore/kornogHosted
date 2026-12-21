@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Image age and drift metrics of {{ stack_image_metrics_dir }}
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/stack-image-metrics {{ stack_image_metrics_dir }} {{ stack_image_metrics_prefix }} {{ stack_image_metrics_textfile_dir }}
+Nice=10

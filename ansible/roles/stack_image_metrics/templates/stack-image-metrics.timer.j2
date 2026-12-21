@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Daily image age and drift metrics of {{ stack_image_metrics_dir }}
+
+[Timer]
+OnCalendar={{ stack_image_metrics_oncalendar }}
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

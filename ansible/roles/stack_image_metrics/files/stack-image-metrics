@@ -1,0 +1,43 @@
+#!/bin/bash
+# Usage: stack-image-metrics <compose dir> <metric prefix> <textfile dir>
+# Read-only: only `docker compose config`, `docker inspect` and `docker image inspect`.
+# Metrics (one line per container):
+#   <prefix>_container_image_age_days{container}   days since the image was built
+#   <prefix>_container_image_pending{container}    1 when the running image differs from
+#                                                  the one in the compose files (merged,
+#                                                  not applied yet)
+#   <prefix>_container_unhealthy{container}        1 when not running, or Docker health
+#                                                  is not "healthy"/absent
+#   <prefix>_image_metrics_timestamp_seconds       last successful run
+set -euo pipefail
+dir=$1 prefix=$2 outdir=$3
+out="$outdir/${prefix}_images.prom"
+tmp=$(mktemp "$out.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+now=$(date +%s)
+cd "$dir"
+declare -A want
+while read -r name image; do want[$name]=$image; done < <(
+  docker compose config --format json | jq -r '.services | to_entries[] | "\(.value.container_name // .key) \(.value.image)"')
+{
+  echo "# TYPE ${prefix}_container_image_age_days gauge"
+  echo "# TYPE ${prefix}_container_image_pending gauge"
+  echo "# TYPE ${prefix}_container_unhealthy gauge"
+  for id in $(docker compose ps -q); do
+    IFS='|' read -r name ref imgid state health < <(docker inspect "$id" \
+      --format '{{.Name}}|{{.Config.Image}}|{{.Image}}|{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}')
+    name=${name#/}
+    created=$(docker image inspect "$imgid" --format '{{.Created}}')
+    age=$(( (now - $(date -d "$created" +%s)) / 86400 ))
+    pending=0; [[ "${want[$name]:-$ref}" == "$ref" ]] || pending=1
+    bad=0; [[ "$state" == running && ( -z "$health" || "$health" == healthy ) ]] || bad=1
+    echo "${prefix}_container_image_age_days{container=\"$name\"} $age"
+    echo "${prefix}_container_image_pending{container=\"$name\"} $pending"
+    echo "${prefix}_container_unhealthy{container=\"$name\"} $bad"
+  done
+  echo "# TYPE ${prefix}_image_metrics_timestamp_seconds gauge"
+  echo "${prefix}_image_metrics_timestamp_seconds $now"
+} > "$tmp"
+chmod 0644 "$tmp"
+mv "$tmp" "$out"
+trap - EXIT
