@@ -1,5 +1,8 @@
 // Managed by Ansible (role unattended_upgrades). Remove this file and
 // /etc/apt/apt.conf.d/20auto-upgrades to go back.
+// Drop the defaults from 50unattended-upgrades (they also allow Debian stable
+// point releases), so only the origins below are upgraded.
+#clear Unattended-Upgrade::Origins-Pattern;
 Unattended-Upgrade::Origins-Pattern {
 {% for o in unattended_upgrades_origins %}
         "{{ o }}";
