@@ -38,6 +38,7 @@ compose_stacks:
       - blackbox
       - snmp
       - nut
+      - matrix-relay
     files:
       - { src: "{{ playbook_dir }}/../monitoring/docker-compose.yml", dest: docker-compose.yml }
       - { src: "{{ playbook_dir }}/../monitoring/prometheus/prometheus.yml", dest: prometheus/prometheus.yml }
@@ -57,6 +58,8 @@ compose_stacks:
       - { src: "{{ playbook_dir }}/../monitoring/nut/nut_exporter.py", dest: nut/nut_exporter.py }
       - { src: "{{ playbook_dir }}/../monitoring/.env", dest: .env, mode: "0600" }
       - { src: "{{ playbook_dir }}/../monitoring/pve.env", dest: pve.env, mode: "0600" }
+      - { src: "{{ playbook_dir }}/../monitoring/matrix-relay/config.yml", dest: matrix-relay/config.yml }
+      - { src: "{{ playbook_dir }}/../monitoring/matrix-relay.secrets.env", dest: matrix-relay.secrets.env, mode: "0600" }
   # Log agent, same stack as on the other Docker guests.
   - name: alloy
     systemd_unit: alloy

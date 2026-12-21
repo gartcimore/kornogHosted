@@ -1,0 +1,19 @@
+# matrix-alertmanager-receiver: turns an Alertmanager-format webhook (Grafana's webhook
+# contact point, and the Proxmox webhook target with a body template) into a message in
+# #homelab. Secrets come from matrix-relay.secrets.env (git-secret) through ${VAR}.
+http:
+  port: 12345
+  alerts-path-prefix: /alerts
+  basic-username: alerts
+  basic-password: ${RELAY_PASSWORD}
+matrix:
+  homeserver-url: https://chat.kornoglab.fr
+  user-id: "@alerts:chat.kornoglab.fr"
+  access-token: ${MATRIX_ACCESS_TOKEN}
+  room-mapping:
+    homelab: "!Nce6APVi1zEzL6BLXHTgb9Sw_gSurzzc4-nOG_vpjFg"   # #homelab:chat.kornoglab.fr
+templating:
+  firing-template: >-
+    <p><strong>{{ .Alert.Status | ToUpper }}</strong>
+    {{ if .Alert.Labels.severity }}[{{ .Alert.Labels.severity }}] {{ end }}{{ .Alert.Labels.alertname }}
+    {{ if .Alert.Annotations.summary }}<br/>{{ .Alert.Annotations.summary }}{{ end }}</p>
