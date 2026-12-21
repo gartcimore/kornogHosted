@@ -18,7 +18,7 @@ services:
 # PROWLARR
 ############################
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:3.0.2.5780-ls169@sha256:45117ba8439e2337a92ffe38a451a4dafc0be771754d05d88cdf102419d09646
+    image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls173@sha256:1aa1afd6c10534389d0659d61108d9a5a983dff0e7e03e39c93b53a64c2df0e0
     container_name: prowlarr
     environment:
       - PUID=1000
@@ -385,7 +385,7 @@ services:
 # QBITTORRENT		
 ############################
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:5.3.0_v2.1.2-ls487@sha256:3d4c4545d51a690a0df15a2ff99038823a88a9822df8e794526447b9afbd7384
+    image: lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls495@sha256:af8cc154ff9011302b023e3e9b62366e6c5abaadacb9cbb18b8c346a2802835e
     container_name: qbittorrent
     depends_on:
       gluetun:
