@@ -29,7 +29,7 @@ Facts checked on 2026-12-21. "Door" status: nothing is forwarded (UniFi port for
 | 1 | Count doors, scan from outside (T1) | Port forwards none, UPnP off on the UniFi gateway. Scan: Freebox 53/tcp, 30169/tcp (Freebox OS remote admin, HTTPS), 51047/tcp (Freebox OS remote admin, **plain HTTP**) | Freebox admin reachable from the internet. Not in any repo doc | **High**, owner |
 | 2 | Fail closed (T1) | Only `matrix` (lan-vpn) and the Traefik dashboard (lan-only + basic auth) carry a middleware. The other routers (`arr`, `grafana`, `ha`, `jellyfin`, `paperless`) are open to any source that reaches Traefik. Safe today only because nothing is forwarded | One forwarded port 443 would expose everything. Fix: an allow-list middleware on the `websecure` entrypoint | Medium (latent) |
 | 3 | Docker bypasses the firewall (T1) | Published ports on `0.0.0.0` on every Docker guest: arr 9 ports (5055, 6767, 7575, 7878, 8080, 8083, 8686, 8989, 9696), monitoring 3000/3100/9090, paperless 8000, matrix 8008/8009, jellyfin 8096. No Proxmox or guest firewall (`pve-firewall` not in use). Traefik allow-lists are bypassed by going to the port | Anything on LAN (192.168.0.0/24) or the VPN reaches the apps and **Prometheus and Loki without any login**. Known and accepted in [monitoring.md](monitoring.md); the guest firewall is the open item of [auth-and-hardening-plan.md](auth-and-hardening-plan.md) | Medium |
-| 4 | Admin only over VPN (T1) | Admin UIs are LAN only. WireGuard `Asphodel` 192.168.3.0/24 is the remote way in. A second VPN network `One-Click VPN` 192.168.7.0/24 is enabled; Traefik `lan-vpn` allows only Asphodel | Is `One-Click VPN` used? An unused VPN network is an open door (source: "remove old overlay networks"). Firewall policy for the Vpn zone not reviewed here | Medium, owner |
+| 4 | Admin only over VPN (T1) | Admin UIs are LAN only. WireGuard `Asphodel` 192.168.3.0/24 is the remote way in. A second VPN network `One-Click VPN` 192.168.7.0/24 was disabled on 2026-12-21 (see Follow-ups); Traefik `lan-vpn` allows only Asphodel | `One-Click VPN` was unused and is now disabled (owner decision 2026-12-21). Firewall policy for the Vpn zone not reviewed here | Medium, owner |
 | 5 | Wildcard cert, split DNS (T1) | Wildcard certificate: yes (acme, Let's Encrypt). **Public DNS** (OVH) resolves our internal names (`grafana`, `chat`, `paperless`, `db`, `prometheus`, `ha`, `jellyfin`, ...) to `192.168.0.x`, and a wildcard record points everything else to the public IP 82.67.87.15 | Anyone who knows the domain can list our service names and internal addresses (recon only, nothing is reachable). Internal names belong in UniFi DNS only (UniFi already has the records) | Low, owner (OVH zone) |
 | 6 | SSO with 2FA (T1) | None. Each app has its own login. Authelia planned, not started | Accepted for a LAN-only lab with one admin. Grafana, Paperless, HA, Jellyfin, Matrix have own accounts. *arr apps: login depends on their own setting | Low |
 | 7 | SSH keys only, limited users (T1) | All 8 guests: `PasswordAuthentication no`, `PermitRootLogin no`, `AllowUsers gart`, enforced by role `guest_admin` and checked with `sshd -T` today. orisa: password login off, root `prohibit-password`. Not restricted to a listen address | Good. `gart` has passwordless sudo on every guest (by design, role `guest_admin`): the key is root everywhere. Where the key lives (hardware or file) was not checked | Low, owner to confirm |
@@ -174,7 +174,7 @@ Effort in hours. **Owner** says what only the owner can do (sudo password on ori
 | N5 | Disable Freebox OS remote access (ports 30169 and 51047) | 0.1 h | Low: loses Freebox remote admin, the VPN replaces it | Re-scan from a phone hotspot: nothing but 53 answers; check 53/tcp is not an open resolver | **Freebox UI** (Paramètres > Gestion des accès, remote access off) | Open |
 | N6 | Reboot the three guests with a pending reboot (monitoring, paperless, matrix) | 0.2 h | Low: seconds of downtime each, at a quiet hour | `/var/run/reboot-required` gone, Blackbox probes green | Owner or approve a time | Open |
 | N7 | Unattended updates on orisa | 0.3 h | Low: Debian-Security only, no reboot, no PVE or kernel packages | `ansible-playbook site.yml --limit orisa -K --tags updates --check --diff`, then without `--check`; `apt-config dump` shows the origin | **sudo password on orisa (-K)** | Open |
-| N8 | Check collaborators on `kornogHosted` and `parr`; hardware key or TOTP on GitHub, OVH, UniFi, Freebox, password manager | 0.5 h | None | | **Accounts** | Open |
+| N8 | Check collaborators on `kornogHosted` and `parr`; hardware key or TOTP on GitHub, OVH, UniFi, Freebox, password manager | 0.5 h | None | | **Accounts** | Partly done 2026-12-21: collaborators checked, 2FA inventory below (see Follow-ups) |
 
 ### Next (this month)
 
@@ -193,8 +193,8 @@ Effort in hours. **Owner** says what only the owner can do (sudo password on ori
 
 | # | Item | Effort | Risk | Owner? |
 |---|---|---|---|---|
-| L1 | Remove internal names from the public OVH zone (UniFi DNS keeps them); decide on `One-Click VPN` (disable if unused) | 1 h | Low to Medium: acme DNS-01 must keep working | **OVH and UniFi UI** |
-| L2 | Run gitleaks over the full history (`brew install gitleaks`) | 0.3 h | None | Owner installs, or approve install |
+| L1 | Remove internal names from the public OVH zone (UniFi DNS keeps them); `One-Click VPN` disabled 2026-12-21 | 1 h | Low to Medium: acme DNS-01 must keep working | **OVH zone: owner in OVH UI; One-Click VPN: done (disabled)** |
+| L2 | Run gitleaks over the full history (`brew install gitleaks`) | 0.3 h | None | Done 2026-12-21 for `kornogHosted` and `parr`: no real secret (see Follow-ups) |
 | L3 | Reachability matrix script, run from a VPN device and the IoT VLAN after firewall changes | 2 h | None | Needs a device per network |
 | L4 | Separate revocable SSH key for automation; read-only UniFi API key for audits | 2 h | Medium: break Ansible if keys are wrong | Owner decision |
 | L5 | Encrypt the Ymir USB backup; store the key off the NAS | 1 h | Medium: lose the key, lose the backup | **Owner decision** (key storage) |
@@ -212,3 +212,19 @@ Already floated ideas map as follows: restore test = X1; Proxmox host-config bac
 - Not changed on purpose: UniFi firewall, SSH configuration, Freebox, Traefik, any container.
 - Reviewed and found fine, no change: SSH hardening (all guests), no forwarded ports, UPnP off, IoT and camera segmentation, per-app DB roles, `docker.sock` absent from our own stacks.
 - Limits of this review: the Freebox was not inspected (owner UI); Home Assistant OS and Ymir/drogo DSM settings were not audited; the USB backup date, S3 bucket versioning and Object Lock were not checked; no authenticated scan was run.
+
+## Follow-ups 2026-12-21
+
+**N8, accounts and 2FA**
+- GitHub: YubiKey. UniFi: TOTP. OVH: probably TOTP (owner to confirm). Freebox: no 2FA available, which reinforces N5 (disable Freebox OS remote access). Password manager: not checked.
+- Collaborators: `gartcimore/kornogHosted` and `gartcimore/parr` each list only `gartcimore` (admin). Deploy keys and outside-collaborator invitations were not readable with the available tools: check in repo Settings.
+
+**Repo visibility and L2 (gitleaks, full history)**
+- On 2026-12-21 both `gartcimore/kornogHosted` (created 2026-03-24) and `gartcimore/parr` are still **public** (unauthenticated API returns 200, `visibility: public`). Stars and forks are 0 for both. kornogHosted is not private yet. Decision for the owner: make it private (GitHub Settings, Danger Zone) or accept it.
+- gitleaks 8.30.1 over the full history (mirror clones, 152 and 86 commits), `--redact`: `parr` 0 findings. `kornogHosted` 9 findings, all false positives: 8 in `.gitsecret/paths/mapping.cfg` (git-secret file name to hash mapping, not a secret) and 1 in `core-keeper/.env.sample` (empty `DISCORD_SERVER_STOP_MESSAGE=` line, no value). Secrets are stored as git-secret encrypted `*.secret` blobs. L2 is done. The public exposure still reveals hostnames, topology and file names. History was not rewritten.
+- Other public repos of the account (`config`, `ha-docs`, `kornog-ha-dashboard`, `rawbot`, and older ones) were not scanned.
+
+**L1, One-Click VPN**
+- Disabled on 2026-12-21 through the UniFi API; the API refuses to delete a VPN network, so the record remains (enabled: false). Delete it in the UniFi UI (Settings, VPN) if wanted. No active or inactive remote users, no client on 192.168.7.0/24, no port forward, no firewall policy specific to it. `Asphodel` 192.168.3.0/24 untouched and enabled.
+- Recreate notes: WireGuard server `One-Click VPN`, subnet 192.168.7.1/24, listen port 51822/UDP on interface wan, local WAN IP any, zone `Vpn`, setting preference auto, no alternate address. Keys are generated by UniFi on creation; peers/profiles need to be recreated. To re-enable: set it enabled in UniFi UI.
+- Port 51822 (and 51820) show `filtered` over TCP from orisa. WireGuard is UDP, so this is not conclusive. The WAN address seen by UniFi is 192.168.1.123 (behind the Freebox), so exposure depends on Freebox port forwarding, which is not checked here.
