@@ -42,11 +42,11 @@ Role `unattended_upgrades` (`ansible-playbook site.yml --limit <host> --tags upd
 
 ## Image pinning
 
-Images in the stacks deployed by Ansible are pinned to the version that was running on 2026-12-21, so a redeploy cannot pull a different release:
+Images in the stacks deployed by Ansible (the `arr` stack too, in `arr/docker-compose.yml`) are pinned to the version that was running on 2026-12-21, so a redeploy cannot pull a different release:
 
 - `rproxy`: `traefik:v3.7.19@sha256:b7b1b31e6440…` (the digest is the running image; the `v3.7.19` tag on Docker Hub has since been rebuilt, so the digest is what keeps it identical).
 - `jellyfin`: `lscr.io/linuxserver/jellyfin:12.4ubu2604-ls59`.
 
-Not pinned: the `arr` stack (`/opt/parr`, owned by heimdall, not in this repo), and stacks that no Ansible guest deploys today (`acme` on Ymir, `core-keeper`, `infisical`, `it-tools`, `librespeed`, `nginx-proxy`, `speedtest-tracker`, `zigbee2mqtt`). Pin each one from the running container when it is deployed.
+Not pinned: stacks that no Ansible guest deploys today (`acme` on Ymir, `core-keeper`, `infisical`, `it-tools`, `librespeed`, `nginx-proxy`, `speedtest-tracker`, `zigbee2mqtt`). Pin each one from the running container when it is deployed.
 
 Bump: change the tag (and drop or update the digest), then `ansible-playbook site.yml --limit <guest> --tags stacks`.

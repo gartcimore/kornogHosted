@@ -1,0 +1,485 @@
+# imported from gartcimore/parr@f31e9d7 (docker-compose.yml), then adapted for the
+# arr guest (CT 123). parr itself is unchanged.
+# Changes against parr's file:
+#   - traefik and socket-proxy are removed (rproxy, 192.168.0.21, routes to this
+#     guest) together with the socket_proxy network; the traefik labels stay,
+#     they are harmless without a traefik container.
+#   - calibre-web-automated: cpus 3.0 (the guest has 4 cores; parr's 2.0 protects a Pi).
+#   - images pinned to the versions that ran on 2026-12-21 (tag plus digest). Renovate
+#     bumps them, see docs/arr-updates.md.
+#   - name: parr is explicit so the compose project name (and the container, network
+#     and label identities) stays the one the stack always had.
+# Deployed to /opt/parr by Ansible (compose_stack role); .env comes from arr/.env.
+name: parr
+
+services:
+
+############################
+# PROWLARR
+############################
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:3.0.2.5780-ls169@sha256:45117ba8439e2337a92ffe38a451a4dafc0be771754d05d88cdf102419d09646
+    container_name: prowlarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+    volumes:
+      - ${DOCKER_CONFIG_DIR}/prowlarr/data:/config
+    ports:
+      - 9696:9696
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.prowlarr.rule=Host(`${HOSTNAME}`) && PathPrefix(`/prowlarr`)"
+      - "traefik.http.routers.prowlarr.entrypoints=web"
+      - "traefik.http.services.prowlarr.loadbalancer.server.port=9696"
+      - "traefik.http.middlewares.prowlarr-headers.headers.customrequestheaders.X-Forwarded-Proto=http"
+      - "traefik.http.middlewares.prowlarr-headers.headers.customrequestheaders.X-Forwarded-Host=${HOSTNAME}"
+      - "traefik.http.middlewares.prowlarr-headers.headers.customrequestheaders.X-Forwarded-Prefix=/prowlarr"
+      - "traefik.http.routers.prowlarr.middlewares=prowlarr-headers"
+      # Hostname-based HTTPS route: https://prowlarr.${DOMAIN}
+      - "traefik.http.routers.prowlarr-tls.rule=Host(`prowlarr.${DOMAIN}`)"
+      - "traefik.http.routers.prowlarr-tls.entrypoints=websecure"
+      - "traefik.http.routers.prowlarr-tls.tls=true"
+      - "traefik.http.routers.prowlarr-tls.service=prowlarr"
+      - "traefik.http.routers.prowlarr-http.rule=Host(`prowlarr.${DOMAIN}`)"
+      - "traefik.http.routers.prowlarr-http.entrypoints=web"
+      - "traefik.http.routers.prowlarr-http.middlewares=redirect-https@file"
+    restart: unless-stopped
+
+############################
+# RADARR
+############################
+  radarr:
+    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls328@sha256:044788f5508b7f67a3e0368cdd142c77c4d4cd5aec2efaba53e1a68b6b6231e7
+    container_name: radarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+    volumes:
+      - ${DOCKER_CONFIG_DIR}/radarr:/config
+      - ${DATA_DIR}/:/data
+    ports:
+      - 7878:7878
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.radarr.rule=Host(`${HOSTNAME}`) && PathPrefix(`/radarr`)"
+      - "traefik.http.routers.radarr.entrypoints=web"
+      - "traefik.http.services.radarr.loadbalancer.server.port=7878"
+      - "traefik.http.middlewares.radarr-headers.headers.customrequestheaders.X-Forwarded-Proto=http"
+      - "traefik.http.middlewares.radarr-headers.headers.customrequestheaders.X-Forwarded-Host=${HOSTNAME}"
+      # - "traefik.http.middlewares.radarr-headers.headers.customrequestheaders.X-Forwarded-For=127.0.0.1"
+      - "traefik.http.middlewares.radarr-headers.headers.customrequestheaders.X-Forwarded-Prefix=/radarr"
+      - "traefik.http.routers.radarr.middlewares=radarr-headers"
+      # Hostname-based HTTPS route: https://radarr.${DOMAIN}
+      - "traefik.http.routers.radarr-tls.rule=Host(`radarr.${DOMAIN}`)"
+      - "traefik.http.routers.radarr-tls.entrypoints=websecure"
+      - "traefik.http.routers.radarr-tls.tls=true"
+      - "traefik.http.routers.radarr-tls.service=radarr"
+      - "traefik.http.routers.radarr-http.rule=Host(`radarr.${DOMAIN}`)"
+      - "traefik.http.routers.radarr-http.entrypoints=web"
+      - "traefik.http.routers.radarr-http.middlewares=redirect-https@file"
+    restart: unless-stopped
+
+############################
+# SONARR
+############################
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:4.0.20.3014-ls5@sha256:c7d1df25e428da6c9ace05daea0d34e59522978a3843ea1944812f855af4086c
+    container_name: sonarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+    volumes:
+      - ${DOCKER_CONFIG_DIR}/sonarr:/config
+      - ${DATA_DIR}/:/data
+      - /mnt/data/:/dataDrogo #optional, I have two shared directory for tv
+    ports:
+      - 8989:8989
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.sonarr.rule=Host(`${HOSTNAME}`) && PathPrefix(`/sonarr`)"
+      - "traefik.http.routers.sonarr.entrypoints=web"
+      - "traefik.http.services.sonarr.loadbalancer.server.port=8989"
+      - "traefik.http.middlewares.sonarr-headers.headers.customrequestheaders.X-Forwarded-Proto=http"
+      - "traefik.http.middlewares.sonarr-headers.headers.customrequestheaders.X-Forwarded-Host=${HOSTNAME}"
+      - "traefik.http.middlewares.sonarr-headers.headers.customrequestheaders.X-Forwarded-Prefix=/sonarr"
+      - "traefik.http.routers.sonarr.middlewares=sonarr-headers"
+      # Hostname-based HTTPS route: https://sonarr.${DOMAIN}
+      - "traefik.http.routers.sonarr-tls.rule=Host(`sonarr.${DOMAIN}`)"
+      - "traefik.http.routers.sonarr-tls.entrypoints=websecure"
+      - "traefik.http.routers.sonarr-tls.tls=true"
+      - "traefik.http.routers.sonarr-tls.service=sonarr"
+      - "traefik.http.routers.sonarr-http.rule=Host(`sonarr.${DOMAIN}`)"
+      - "traefik.http.routers.sonarr-http.entrypoints=web"
+      - "traefik.http.routers.sonarr-http.middlewares=redirect-https@file"
+    restart: unless-stopped
+
+############################
+# BAZARR
+############################
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:v1.6.2-ls372@sha256:832820dec70bce9e912c6eee7a95baf6551e03dbc63325a7208daaa455423752
+    container_name: bazarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+    volumes:
+      - ${DOCKER_CONFIG_DIR}/bazarr:/config
+      - ${DATA_DIR}/:/data
+    ports:
+      - 6767:6767
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.bazarr.rule=Host(`${HOSTNAME}`) && PathPrefix(`/bazarr`)"
+      - "traefik.http.routers.bazarr.entrypoints=web"
+      - "traefik.http.services.bazarr.loadbalancer.server.port=6767"
+      - "traefik.http.middlewares.bazarr-headers.headers.customrequestheaders.X-Forwarded-Proto=http"
+      - "traefik.http.middlewares.bazarr-headers.headers.customrequestheaders.X-Forwarded-Host=${HOSTNAME}"
+      - "traefik.http.middlewares.bazarr-headers.headers.customrequestheaders.X-Forwarded-Prefix=/bazarr"
+      - "traefik.http.routers.bazarr.middlewares=bazarr-headers"
+      # Hostname-based HTTPS route: https://bazarr.${DOMAIN}
+      - "traefik.http.routers.bazarr-tls.rule=Host(`bazarr.${DOMAIN}`)"
+      - "traefik.http.routers.bazarr-tls.entrypoints=websecure"
+      - "traefik.http.routers.bazarr-tls.tls=true"
+      - "traefik.http.routers.bazarr-tls.service=bazarr"
+      - "traefik.http.routers.bazarr-http.rule=Host(`bazarr.${DOMAIN}`)"
+      - "traefik.http.routers.bazarr-http.entrypoints=web"
+      - "traefik.http.routers.bazarr-http.middlewares=redirect-https@file"
+    restart: unless-stopped
+
+############################
+# LIDARR
+############################
+  lidarr:
+    image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls48@sha256:a91ef0642c15c9bd7c4260fee98fa99972c61601e37c8a96411d6a9cf0e9ad40
+    container_name: lidarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+    volumes:
+      - ${DOCKER_CONFIG_DIR}/lidarr:/config
+      - ${DATA_DIR}/:/data
+    ports:
+      - 8686:8686
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.lidarr.rule=Host(`${HOSTNAME}`) && PathPrefix(`/lidarr`)"
+      - "traefik.http.routers.lidarr.entrypoints=web"
+      - "traefik.http.services.lidarr.loadbalancer.server.port=8686"
+      - "traefik.http.middlewares.lidarr-headers.headers.customrequestheaders.X-Forwarded-Proto=http"
+      - "traefik.http.middlewares.lidarr-headers.headers.customrequestheaders.X-Forwarded-Host=${HOSTNAME}"
+      - "traefik.http.middlewares.lidarr-headers.headers.customrequestheaders.X-Forwarded-Prefix=/lidarr"
+      - "traefik.http.routers.lidarr.middlewares=lidarr-headers"
+      # Hostname-based HTTPS route: https://lidarr.${DOMAIN}
+      - "traefik.http.routers.lidarr-tls.rule=Host(`lidarr.${DOMAIN}`)"
+      - "traefik.http.routers.lidarr-tls.entrypoints=websecure"
+      - "traefik.http.routers.lidarr-tls.tls=true"
+      - "traefik.http.routers.lidarr-tls.service=lidarr"
+      - "traefik.http.routers.lidarr-http.rule=Host(`lidarr.${DOMAIN}`)"
+      - "traefik.http.routers.lidarr-http.entrypoints=web"
+      - "traefik.http.routers.lidarr-http.middlewares=redirect-https@file"
+    restart: unless-stopped
+
+############################
+# JELLYFIN	
+############################
+
+  jellyfin:
+    image: lscr.io/linuxserver/jellyfin:latest
+    container_name: jellyfin
+    # Optional service: only started/pulled when "jellyfin" is listed in
+    # COMPOSE_PROFILES (.env). Leave it out to run Jellyfin on another host.
+    profiles: ["jellyfin"]
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+      - JELLYFIN_PublishedServerUrl=http://${HOSTNAME}/jellyfin
+    volumes:
+      - ${DOCKER_CONFIG_DIR}/jellyfin:/config
+      - ${DATA_DIR}/media:/mediaYmir
+      - /mnt/data/media:/mediaDrogo
+    ports:
+      - 8096:8096
+      - 8920:8920 #optional
+      - 7359:7359/udp #optional
+      - 1900:1900/udp #optional
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      # Path-based HTTP route: http://${HOSTNAME}/jellyfin
+      - "traefik.http.routers.jellyfin.rule=Host(`${HOSTNAME}`) && (PathPrefix(`/jellyfin`))"
+      - "traefik.http.routers.jellyfin.entrypoints=web"
+      - "traefik.http.services.jellyfin.loadbalancer.server.port=8096"
+      - "traefik.http.middlewares.jellyfin-headers.headers.customrequestheaders.X-Forwarded-Proto=http"
+      - "traefik.http.middlewares.jellyfin-headers.headers.customrequestheaders.X-Forwarded-Host=${HOSTNAME}"
+      # - "traefik.http.middlewares.jellyfin-headers.headers.customrequestheaders.X-Forwarded-For=127.0.0.1"
+      - "traefik.http.middlewares.jellyfin-headers.headers.customrequestheaders.X-Forwarded-Prefix=/jellyfin"
+      - "traefik.http.routers.jellyfin.middlewares=jellyfin-headers"
+      # Hostname-based HTTPS route: https://jellyfin.${DOMAIN} (uses wildcard cert from acme)
+      - "traefik.http.routers.jellyfin-tls.rule=Host(`jellyfin.${DOMAIN}`)"
+      - "traefik.http.routers.jellyfin-tls.entrypoints=websecure"
+      - "traefik.http.routers.jellyfin-tls.tls=true"
+      - "traefik.http.routers.jellyfin-tls.service=jellyfin"
+      # Redirect plain HTTP on the hostname to HTTPS
+      - "traefik.http.routers.jellyfin-http.rule=Host(`jellyfin.${DOMAIN}`)"
+      - "traefik.http.routers.jellyfin-http.entrypoints=web"
+      - "traefik.http.routers.jellyfin-http.middlewares=redirect-https@file"
+    restart: unless-stopped
+
+############################
+# SEERR
+############################
+  seerr:
+    image: ghcr.io/seerr-team/seerr:v3.5.2@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2
+    init: true
+    container_name: seerr
+    environment:
+      - LOG_LEVEL=debug
+      - TZ=${TZ}
+    volumes:
+      - ${DOCKER_CONFIG_DIR}/seerr:/app/config
+    ports:
+      - 5055:5055
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.seerr.rule=Host(`${HOSTNAME}`) && PathPrefix(`/seerr`)"
+      - "traefik.http.routers.seerr.entrypoints=web"
+      - "traefik.http.services.seerr.loadbalancer.server.port=5055"
+      - "traefik.http.middlewares.seerr-stripprefix.stripprefix.prefixes=/seerr"
+      - "traefik.http.middlewares.seerr-headers.headers.customrequestheaders.X-Forwarded-Proto=http"
+      - "traefik.http.middlewares.seerr-headers.headers.customrequestheaders.X-Forwarded-Host=${HOSTNAME}"
+      - "traefik.http.middlewares.seerr-headers.headers.customrequestheaders.X-Forwarded-Prefix=/seerr"
+      - "traefik.http.routers.seerr.middlewares=seerr-headers,seerr-stripprefix"
+      # Hostname-based HTTPS route: https://seerr.${DOMAIN} (served at root, no stripprefix)
+      - "traefik.http.routers.seerr-tls.rule=Host(`seerr.${DOMAIN}`)"
+      - "traefik.http.routers.seerr-tls.entrypoints=websecure"
+      - "traefik.http.routers.seerr-tls.tls=true"
+      - "traefik.http.routers.seerr-tls.service=seerr"
+      - "traefik.http.routers.seerr-http.rule=Host(`seerr.${DOMAIN}`)"
+      - "traefik.http.routers.seerr-http.entrypoints=web"
+      - "traefik.http.routers.seerr-http.middlewares=redirect-https@file"
+    restart: unless-stopped
+
+############################
+# HOMARR
+############################
+  homarr:
+      image: ghcr.io/homarr-labs/homarr:v2.13.1@sha256:7b3ab85bad2656be6c940b9d26117254edb6d998aeb5b66dfdc795f2e737802a
+      container_name: homarr
+      environment:
+        - SECRET_ENCRYPTION_KEY=${HOMARR_SECRET_KEY}
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock # Optional, only if you want docker integration
+        - ${DOCKER_CONFIG_DIR}/homarr:/appdata
+      ports:
+        - '7575:7575'
+      networks:
+        - traefik
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.homarr.rule=Host(`${HOSTNAME}`) && PathPrefix(`/homarr`)"
+        - "traefik.http.routers.homarr.entrypoints=web"
+        - "traefik.http.services.homarr.loadbalancer.server.port=7575"
+        # - "traefik.http.middlewares.homarr-headers.headers.customrequestheaders.X-Forwarded-Proto=http"
+        # - "traefik.http.middlewares.homarr-headers.headers.customrequestheaders.X-Forwarded-Host=${HOSTNAME}"
+        # - "traefik.http.middlewares.homarr-headers.headers.customrequestheaders.X-Forwarded-For=127.0.0.1"
+        - "traefik.http.middlewares.homarr-headers.headers.customrequestheaders.X-Forwarded-Prefix=/homarr"
+        - "traefik.http.routers.homarr.middlewares=homarr-headers"
+        # Hostname-based HTTPS route: https://homarr.${DOMAIN}
+        - "traefik.http.routers.homarr-tls.rule=Host(`homarr.${DOMAIN}`)"
+        - "traefik.http.routers.homarr-tls.entrypoints=websecure"
+        - "traefik.http.routers.homarr-tls.tls=true"
+        - "traefik.http.routers.homarr-tls.service=homarr"
+        - "traefik.http.routers.homarr-http.rule=Host(`homarr.${DOMAIN}`)"
+        - "traefik.http.routers.homarr-http.entrypoints=web"
+        - "traefik.http.routers.homarr-http.middlewares=redirect-https@file"
+      restart: unless-stopped
+
+############################
+# GLUETUN
+############################
+
+  gluetun:
+    image: qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+    container_name: gluetun
+    healthcheck:
+      # Same command as the image, but a longer start_period: failures during it
+      # do not count, so a slow first VPN server does not mark gluetun unhealthy
+      # and make `depends_on: service_healthy` (qbittorrent) fail the whole stack.
+      test: ["CMD-SHELL", "/gluetun-entrypoint healthcheck"]
+      interval: 5s
+      timeout: 5s
+      start_period: 90s
+      retries: 3
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    ports:
+      - 8080:8080/tcp # qbittorrent
+    environment:
+      - TZ=${TZ}
+      - UPDATER_PERIOD=24h
+      - VPN_SERVICE_PROVIDER=protonvpn
+      - VPN_TYPE=${VPN_TYPE}
+      - BLOCK_MALICIOUS=off
+      - BLOCK_SURVEILLANCE=off
+      - BLOCK_ADS=off
+      - OPENVPN_USER=${OPENVPN_USER}
+      - OPENVPN_PASSWORD=${OPENVPN_PASSWORD}
+      - OPENVPN_CIPHERS=AES-256-GCM
+      - WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY}
+      - PORT_FORWARD_ONLY=on
+      - VPN_PORT_FORWARDING=on
+      - SERVER_COUNTRIES=${SERVER_COUNTRIES}
+      - HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE={"auth":"apikey","apikey":"${GLUETUN_API_KEY}"}
+      # - DOT=off
+      # - DNS_KEEP_NAMESERVER=on
+    volumes:
+      - ${DOCKER_CONFIG_DIR}/gluetun:/gluetun
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      # Path route: http://${HOSTNAME}/qbittorrent (stripprefix so qbit sees /)
+      - "traefik.http.routers.qbittorrent.rule=Host(`${HOSTNAME}`) && PathPrefix(`/qbittorrent`)"
+      - "traefik.http.routers.qbittorrent.entrypoints=web"
+      - "traefik.http.services.qbittorrent.loadbalancer.server.port=8080"
+      - "traefik.http.middlewares.qbittorrent-stripprefix.stripprefix.prefixes=/qbittorrent"
+      - "traefik.http.routers.qbittorrent.middlewares=qbittorrent-stripprefix"
+      # Hostname-based HTTPS route: https://qbittorrent.${DOMAIN} (served at root)
+      # NOTE: qBittorrent does Host-header validation. In qbit WebUI settings add
+      # BOTH qbittorrent.${DOMAIN} and qbt.${DOMAIN} must be added to qbit's
+      # "Server domains" (or disable host-header validation), or qbit answers
+      # 401 Unauthorized to whichever host isn't whitelisted.
+      - "traefik.http.routers.qbittorrent-tls.rule=Host(`qbittorrent.${DOMAIN}`) || Host(`qbt.${DOMAIN}`)"
+      - "traefik.http.routers.qbittorrent-tls.entrypoints=websecure"
+      - "traefik.http.routers.qbittorrent-tls.tls=true"
+      - "traefik.http.routers.qbittorrent-tls.service=qbittorrent"
+      - "traefik.http.routers.qbittorrent-http.rule=Host(`qbittorrent.${DOMAIN}`) || Host(`qbt.${DOMAIN}`)"
+      - "traefik.http.routers.qbittorrent-http.entrypoints=web"
+      - "traefik.http.routers.qbittorrent-http.middlewares=redirect-https@file"
+    restart: unless-stopped
+
+
+############################
+# QBITTORRENT		
+############################
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:5.3.0_v2.1.2-ls487@sha256:3d4c4545d51a690a0df15a2ff99038823a88a9822df8e794526447b9afbd7384
+    container_name: qbittorrent
+    depends_on:
+      gluetun:
+        condition: service_healthy
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+      - WEBUI_PORT=8080
+    volumes:
+      - ${DOCKER_CONFIG_DIR}/qbittorrent:/config
+      - ${DATA_DIR}/downloads:/downloads
+    restart: unless-stopped
+    network_mode: "service:gluetun"
+
+############################
+# GLUETUN-QBT-WATCHDOG
+############################
+  gluetun-qbt-watchdog:
+    image: ghcr.io/brunoorsolon/gluetun-qbt-watchdog:latest@sha256:077db14a3015c0eced4e163839d68b8547bd7f03828e730bbe88ff63331f474e
+    container_name: gluetun-qbt-watchdog
+    restart: unless-stopped
+    networks:
+      - traefik
+    depends_on:
+      - gluetun
+      - qbittorrent
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - GLUETUN_API=http://gluetun:8000
+      - GLUETUN_API_KEY=${GLUETUN_API_KEY}
+      - GLUETUN_CONTAINER_NAME=gluetun
+      - QBT_API=http://gluetun:8080
+      - QBT_USER=${QBT_USER}
+      - QBT_PASS=${QBT_PASS}
+      - QBT_API_KEY=${QBT_API_KEY:-}
+      - QBT_AUTH_MODE=${QBT_AUTH_MODE:-auto}
+      - QBT_CONTAINER_NAME=qbittorrent
+      - CHECK_INTERVAL=60
+      - HEARTBEAT_CYCLE_FREQUENCY=10
+      - TZ=${TZ}
+
+############################
+# CALIBRE-WEB-AUTOMATED (ebooks)
+############################
+  calibre-web-automated:
+    image: crocodilestick/calibre-web-automated:v4.0.8@sha256:5e00373854247750cc3e4479b492ae09293ff5e06ed10177f226634d97888679
+    container_name: calibre-web-automated
+    # Cap CPU so Calibre conversions can't saturate the Pi and starve the rest
+    # of the stack (bulk ingests spawn calibre-parallel workers that otherwise
+    # peg all cores -> load spikes, VPN/UI unresponsive). Raised from parr's 2.0 to 3.0
+    # for the 4-core arr guest.
+    cpus: 3.0
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+      # Library lives on the Ymir NFS share; disable WAL to avoid SQLite locking.
+      - NETWORK_SHARE_MODE=true
+      - CWA_PORT_OVERRIDE=8083
+    volumes:
+      - ${DOCKER_CONFIG_DIR}/calibre-web-automated:/config
+      # Ingest: files dropped here are imported then DELETED. qBittorrent copies
+      # completed ebooks into downloads/ebooks-ingest (separate from the seeding
+      # downloads/ebooks category dir), so seeding is never disturbed.
+      - ${DATA_DIR}/downloads/ebooks-ingest:/cwa-book-ingest
+      # Library: fresh folder on the media share, alongside tv/movies.
+      - ${DATA_DIR}/media/ebooks:/calibre-library
+    ports:
+      - 8083:8083
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.calibre-web-automated.rule=Host(`${HOSTNAME}`) && PathPrefix(`/calibre`)"
+      - "traefik.http.routers.calibre-web-automated.entrypoints=web"
+      - "traefik.http.services.calibre-web-automated.loadbalancer.server.port=8083"
+      - "traefik.http.middlewares.calibre-stripprefix.stripprefix.prefixes=/calibre"
+      - "traefik.http.routers.calibre-web-automated.middlewares=calibre-stripprefix"
+      # Hostname-based HTTPS route: https://books.${DOMAIN}
+      - "traefik.http.routers.calibre-web-automated-tls.rule=Host(`books.${DOMAIN}`)"
+      - "traefik.http.routers.calibre-web-automated-tls.entrypoints=websecure"
+      - "traefik.http.routers.calibre-web-automated-tls.tls=true"
+      - "traefik.http.routers.calibre-web-automated-tls.service=calibre-web-automated"
+      - "traefik.http.routers.calibre-web-automated-http.rule=Host(`books.${DOMAIN}`)"
+      - "traefik.http.routers.calibre-web-automated-http.entrypoints=web"
+      - "traefik.http.routers.calibre-web-automated-http.middlewares=redirect-https@file"
+    restart: unless-stopped
+
+############################
+# NETWORKS
+############################
+networks:
+  traefik:
+    driver: bridge
+    external: false

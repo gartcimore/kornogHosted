@@ -5,12 +5,12 @@ Status: plan and draft. Nothing in this document has been applied. Measured on t
 ## Summary
 
 - **Gap.** 6 of 11 images are behind. Only Homarr (2.13.1 to 2.17.1, four minors, one with a database migration) and Prowlarr (3.0.2 to 3.1.0) change the application version. The others are linuxserver.io rebuilds of the same application version (new base image, OS patches). Seerr, gluetun, calibre-web-automated, the watchdog and Alloy are current.
-- **Approach.** Pin every image to `tag@digest` in `arr/docker-compose.override.yml` (this repo, not parr). Renovate opens one PR per week. You apply from the branch with Ansible, then merge (your apply-then-merge habit). No updater runs on the guest and none gets the Docker socket.
+- **Approach.** Pin every image to `tag@digest` in `arr/docker-compose.yml` (this repo, not parr). Renovate opens one PR per week. You apply from the branch with Ansible, then merge (your apply-then-merge habit). No updater runs on the guest and none gets the Docker socket.
 - **Catch-up.** Three steps, about 45 minutes of work and 2 to 4 minutes of downtime per step (the whole stack restarts, because `arr.service` runs `docker compose up`).
 
 ## 1. Inventory
 
-How it is deployed: `/opt/parr` is a git checkout of `gartcimore/parr`, detached at `f31e9d7`, which is `origin/main` today (pinned by `compose_stacks[0].version` in `ansible/host_vars/arr.yml`). The only local difference is the untracked `docker-compose.override.yml` copied by Ansible. `/opt/parr` is owned by `root`, not by heimdall (no such user on this guest). `arr.service` runs `docker compose up` in `/opt/parr`, `Restart=always`. Nothing else updates the stack: no timer, no cron, no Watchtower. The containers were last recreated on 2026-12-18.
+How it is deployed: `/opt/parr` is a git checkout of `gartcimore/parr`, detached at `f31e9d7`, which is `origin/main` today (pinned by `compose_stacks[0].version` in `ansible/host_vars/arr.yml`). The only local difference is the untracked `docker-compose.override.yml` copied by Ansible. This changes with the migration at the end of this document: after it, Ansible copies `arr/docker-compose.yml` and `.env` to `/opt/parr` and there is no checkout and no override. `/opt/parr` is owned by `root`, not by heimdall (no such user on this guest). `arr.service` runs `docker compose up` in `/opt/parr`, `Restart=always`. Nothing else updates the stack: no timer, no cron, no Watchtower. The containers were last recreated on 2026-12-18.
 
 `.env` key names (values not read): `COMPOSE_PROFILES`, `TZ`, `DATA_DIR`, `DOCKER_CONFIG_DIR`, `INSTALL_TYPE`, `HOSTNAME`, `DOMAIN`, `CERTS_DIR`, `HOMARR_SECRET_KEY`, `VPN_TYPE`, `SERVER_COUNTRIES`, `OPENVPN_USER`, `OPENVPN_PASSWORD`, `WIREGUARD_PRIVATE_KEY`, `GLUETUN_API_KEY`, `QBT_API_KEY`, `QBT_AUTH_MODE`, `QBT_USER`, `QBT_PASS`.
 
@@ -62,7 +62,7 @@ Facts the choice rests on:
 - linuxserver tags look like `4.0.20.3014-ls10`, `v1.6.3-ls377` and `5.3.1_v2.1.3-ls495`. Renovate does not understand them by default; `renovate.json` carries a regex versioning rule per shape (tested against real tags). Rebuilds (`-lsN`) count as patch updates.
 - `qbittorrent` uses `network_mode: service:gluetun`. Recreating gluetun alone leaves qBittorrent without a network until it is recreated too. A full `systemctl restart arr` does both.
 - Homarr ships a minor release about every week and several have migrations, so it gets its own PR, a `needs-backup` label and no grouping.
-- The Docker socket: Homarr and the watchdog already mount it read-write (a root-equivalent on the guest). No updater is added. If you ever want Homarr's Docker widget without write access, point it at the `socket-proxy` service that parr already defines (`POST=0`, disabled by `arr/docker-compose.override.yml` today).
+- The Docker socket: Homarr and the watchdog already mount it read-write (a root-equivalent on the guest). No updater is added. If you ever want Homarr's Docker widget without write access, add the `socket-proxy` service of parr's compose file (`tecnativa/docker-socket-proxy`, `POST=0`) back to `arr/docker-compose.yml`; the imported file no longer has it.
 
 ## 3. One-time catch-up
 
@@ -74,7 +74,7 @@ Order, by risk. Run each step as its own change, so a problem points at one caus
 | 2 | qBittorrent 5.3.1 and Prowlarr 3.1.0 | Prowlarr is the only application minor; qBittorrent restarts the VPN path | one stack restart |
 | 3 | Homarr 2.17.1 | Database migration, own backup | one stack restart |
 
-Each step is one branch (Renovate's PR, or an edit by hand) with the new tag and digest in `arr/docker-compose.override.yml`. Find digests with `docker buildx imagetools inspect <image>:<tag>` or on the registry page. Do not use `:latest`.
+Each step is one branch (Renovate's PR, or an edit by hand) with the new tag and digest in `arr/docker-compose.yml`. Find digests with `docker buildx imagetools inspect <image>:<tag>` or on the registry page. Do not use `:latest`.
 
 ### Pre-checks (before each step)
 
@@ -154,7 +154,7 @@ Time: about 15 minutes per step with the checks (backups 5, apply 5, verificatio
 | Weekly, when PRs exist | Read the PR (it links the release notes). Run the pre-checks, apply from the PR branch (section 3, apply), verify, merge | you, about 15 minutes |
 | Major versions (for example Sonarr v5, Gluetun v4) | Not proposed until you tick the item in the Renovate "Dependency Dashboard" issue | you |
 | Daily 06:30 | `arr-image-metrics.timer` writes image age and "changed but not applied" per container for Prometheus (read-only) | automatic |
-| Once per quarter | Update `parr` itself: bump `version:` in `ansible/host_vars/arr.yml` to the new commit of `gartcimore/parr` and read its diff and check that the override still names every service | you |
+| Once per quarter | Compare `arr/docker-compose.yml` with the new commits of `gartcimore/parr` (`git diff f31e9d7..main -- docker-compose.yml` in a clone) and port what you want by hand. The file is a copy, parr does not update it | you |
 
 What is automatic: finding updates, opening and labelling PRs, the metrics and the alerts. What needs you: everything that changes the guest. This is on purpose: you apply first, then merge, and a Sonarr or Radarr migration cannot be undone by a revert.
 
@@ -186,7 +186,7 @@ Verdict of all three: weekly PRs plus a manual apply. Revisit automerge for the 
 
 | File | What |
 |---|---|
-| `arr/docker-compose.override.yml` | 11 image pins at the running `tag@digest`. Applying it recreates the containers once (the image string changes) but not their versions. The watchdog is pinned to the running `main` build by digest (`latest@sha256:077db14a…`), so nothing changes version |
+| `arr/docker-compose.yml` | 11 image pins at the running `tag@digest`. Applying it recreates the containers once (the image string changes) but not their versions. The watchdog is pinned to the running `main` build by digest (`latest@sha256:077db14a…`), so nothing changes version |
 | `renovate.json` | Compose manager on `arr/` and `alloy/` only, weekly schedule, regex versioning, grouping, `needs-backup` label, no automerge. Passes `renovate-config-validator` |
 | `ansible/roles/stack_image_metrics/`, `ansible/site.yml` | Read-only metrics, opt-in. `ansible-playbook --syntax-check` passes, the script was run against a stubbed `docker` only |
 | `monitoring/grafana/provisioning/alerting/rules-arr-updates.yml` | 4 alert rules, YAML parses. Not loaded in Grafana |
@@ -200,3 +200,55 @@ Not done: nothing applied, no Renovate app installed, no webhook, no check of th
 3. Pick the evening for the three steps, and say when Homarr's board or Home Assistant's morning brief must not be down.
 4. Optional: the GitHub webhook to Discord (section 4). The URL is a secret.
 5. Optional: apply the metrics role and the alert rules (`--tags imagemetrics`, then restart the Grafana container on the monitoring guest).
+
+## 9. Migration from the parr checkout
+
+Status: prepared, not applied. Branch `arr/vendor-parr`.
+
+**What changes.** `arr/docker-compose.yml` is parr's `docker-compose.yml` at `f31e9d7` with the override merged in (traefik and socket-proxy removed, calibre `cpus: 3.0`, 11 image pins). Ansible copies it and `.env` to `/opt/parr`. The checkout and `docker-compose.override.yml` disappear from the guest. `arr/docker-compose.override.yml` is deleted from the repo. Nothing in the `parr` repo changes.
+
+**What stays the same.**
+- Directory `/opt/parr`, so `arr.service` (`WorkingDirectory=/opt/parr`) and the `stack_image_metrics` role need no change.
+- Compose project name `parr`, now set in the file (`name: parr`), so the containers, the `parr_traefik` network and the `com.docker.compose.*` labels keep their identity and compose finds the existing containers instead of creating duplicates.
+- Container names, networks, volumes, environment and labels. The compose file never used a bind mount relative to `/opt/parr` except `./traefik/dynamic` (traefik, removed). All data is under `DOCKER_CONFIG_DIR=/docker/appdata` and `DATA_DIR=/mnt/dataYmir`, outside `/opt/parr`.
+- The old directory holds only the checkout, the untracked override and the git-ignored `.env` (also in `arr/.env` here, git-secret). Nothing else is local.
+
+**Checked read-only on 2026-12-21.** `docker compose config` of the new file (env from `/opt/parr/.env`, values masked) is identical to parr's file plus the pins of the old override, except the project name (the check ran from a temp directory, where `name: parr` replaces the directory name). Against the override that is on the guest today (no pins) the only differences are the 11 image strings. `traefik` and `socket-proxy` are already absent from the live render because the override's `off` profile disables them, and no such containers run. The temp files were removed.
+
+**Do it with step 1 of the catch-up** (section 5): that step restarts the whole stack anyway, and the pins recreate every container once, so the migration adds no extra downtime. Downtime is the same 2 to 4 minutes.
+
+### Pre-checks
+
+1. Proxmox: a fresh `vzdump` of CT 123 (Datacenter, Backup, Run now, or `vzdump 123 --mode snapshot --storage <storage>` on orisa). Check that it finished.
+2. The app-level backups of section 5, point 3 (Sonarr, Radarr, Lidarr, Prowlarr, Bazarr). Nothing importing, no active torrents.
+3. `git secret reveal` works on your machine and `arr/.env` is present.
+4. Dry run on the branch, which changes nothing on the guest: `cd ansible && ansible-playbook site.yml --limit arr --tags stacks -e compose_stack_autostart=false --check --diff`. Expect: new `/opt/parr/docker-compose.yml` content only (the existing `.env` and unit unchanged). `--check` does not remove the checkout.
+
+### Cutover
+
+```bash
+ssh gart@192.168.0.23 'sudo systemctl stop arr && sudo docker ps --format "{{.Names}}"'   # expect: only alloy
+ssh gart@192.168.0.23 'sudo mv /opt/parr /opt/parr.git-f31e9d7'                            # keeps the checkout, .env and override for rollback
+cd ansible
+ansible-playbook site.yml --limit arr --tags stacks -e compose_stack_autostart=false       # creates /opt/parr, copies compose + .env, does not start
+ssh gart@192.168.0.23 'cd /opt/parr && sudo docker compose pull'                           # only if the pins were not pulled before
+ssh gart@192.168.0.23 'sudo systemctl start arr'
+ssh gart@192.168.0.23 'cd /opt/parr && sudo docker compose ps && sudo docker compose ls'
+```
+
+The `--limit arr --tags stacks` run also touches the `alloy` stack, which is unchanged. Downtime is from the `stop` to gluetun healthy: 2 to 4 minutes, plus the image pull if it was not done earlier (add 1 to 3 minutes). The new images cannot be pulled earlier, because the new compose file is only on the guest after the playbook run.
+
+### Verification
+
+- `docker compose ls`: one project `parr`, status `running(11)`, config file `/opt/parr/docker-compose.yml` only.
+- `docker ps -a`: the same 11 names as before (gluetun, qbittorrent, gluetun-qbt-watchdog, prowlarr, sonarr, radarr, lidarr, bazarr, seerr, homarr, calibre-web-automated) and no second set with a suffix. gluetun and homarr `healthy`.
+- `docker network ls`: `parr_traefik` still there, no new `*_default` network.
+- The checks of the verification table in section 5: Prowlarr to Sonarr, Radarr, Lidarr sync, Seerr, Homarr board, the Home Assistant `rest_command` returns HTTP 200, `systemctl status arr`, `arr-image-metrics` metric.
+
+### Rollback
+
+```bash
+ssh gart@192.168.0.23 'sudo systemctl stop arr && sudo mv /opt/parr /opt/parr.vendored && sudo mv /opt/parr.git-f31e9d7 /opt/parr && sudo systemctl start arr'
+```
+
+That is the previous state (parr checkout, override without pins; the containers come back with the images that are cached locally, `:latest`). Revert the Ansible change on `main` too, or the next playbook run re-applies the new layout. If the data looks wrong, restore the vzdump or the app zips. Delete `/opt/parr.git-f31e9d7` only after a week of good running.
