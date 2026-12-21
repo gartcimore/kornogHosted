@@ -50,3 +50,19 @@ Images in the stacks deployed by Ansible are pinned to the version that was runn
 Not pinned: the `arr` stack (`/opt/parr`, owned by heimdall, not in this repo), and stacks that no Ansible guest deploys today (`acme` on Ymir, `core-keeper`, `infisical`, `it-tools`, `librespeed`, `nginx-proxy`, `speedtest-tracker`, `zigbee2mqtt`). Pin each one from the running container when it is deployed.
 
 Bump: change the tag (and drop or update the digest), then `ansible-playbook site.yml --limit <guest> --tags stacks`.
+
+## GitHub repository rules
+
+Two rulesets live in `.github/rulesets/` as importable JSON. GitHub does not read them from the repo, so import them once in the UI. Schema: [GitHub REST API, repository rules](https://docs.github.com/en/rest/repos/rules) (the import format is the create-ruleset body).
+
+- `main.json`: on the default branch, blocks deletion and force pushes, and requires changes to arrive through a pull request. Required approvals are 0 because the repo has one owner and GitHub does not let an author approve their own PR. Merge and squash are allowed. No bypass actors, no required status checks (there is no CI yet).
+- `deploy.json`: for the `deploy` branch planned for a Doco-CD pilot (it may not exist yet). Blocks deletion and force pushes, and requires signed commits. Creating and updating the branch are restricted to the bypass list. The only bypass actor is `RepositoryRole` with `actor_id` 5, the repository Admin role, which is how "only the owner" is expressed on a personal repo. The REST docs do not list role ids. 5 is the id used for Admin in exported rulesets. After importing, open the ruleset and check that the bypass list shows the Admin role, and fix it in the UI if not.
+
+Import: Settings > Rules > Rulesets > New ruleset > Import a ruleset, choose the file, review, then Create.
+
+Verify:
+1. A direct `git push origin HEAD:main` must be refused (`GH013: Repository rule violations`).
+2. A PR from a feature branch can be merged with 0 approvals.
+3. Once `deploy` exists, an unsigned commit pushed to it is refused, and a signed push by the owner succeeds.
+
+Limits: GitHub web-UI merges are signed by GitHub, so they satisfy `required_signatures`. Anything that acts with the owner's session or token counts as the owner and can bypass `deploy`. The rules protect against mistakes and other accounts, not against compromise of the owner's GitHub account. The owner's bypass on `deploy` is "always", so owner pushes do not need a PR.
