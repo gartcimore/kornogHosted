@@ -116,6 +116,26 @@
         "ghcr.io/brunoorsolon/gluetun-qbt-watchdog"
       ],
       "groupName": "vpn and torrent"
+    },
+    {
+      "description": "Sonarr: linuxserver restarted its build counter for 4.0.20.3014 (ls1-ls10 are the current builds, ls325-ls329 are older ones). Without this, Renovate reads ls329 > ls10 and proposes a downgrade.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "lscr.io/linuxserver/sonarr"
+      ],
+      "allowedVersions": "!/^4\\.0\\.20\\.3014-ls3\\d\\d$/"
+    },
+    {
+      "description": "Jellyfin in arr/ is parr's optional service (profile 'jellyfin', never enabled here). It runs on its own guest from jellyfin/docker-compose.yml, so ignore it in arr/.",
+      "matchFileNames": [
+        "arr/**"
+      ],
+      "matchPackageNames": [
+        "lscr.io/linuxserver/jellyfin"
+      ],
+      "enabled": false
     }
   ]
 }
