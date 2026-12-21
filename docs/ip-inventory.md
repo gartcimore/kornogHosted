@@ -31,7 +31,34 @@ and look in the UniFi client list. A device with a hand-set static IP does not a
 | `.44` | `drogo` | NAS | UniFi fixed IP | `drogo.kornoglab.fr` | rack 10 |
 | `.54` | `ymir` | Synology NAS | UniFi fixed IP | `ymir.kornoglab.fr`. NFS: `data`, `proxmox-backup` | rack 11+12 (LACP bond) |
 | `.138` | UniFi UPS 2U | UPS, network UPS (NUT) server | to confirm | Powers orisa, drogo and ymir. drogo and ymir use it as their network UPS server. The Ansible role `nut_client` is prepared (orisa as NUT secondary client, shuts down with the NAS units, Discord alerts) but not applied: orisa reads the UPS only after it is applied, see `orisa-proxmox-setup.md` 7b | rack 16 (FE) |
-| `.190` | Shelly Pro 3EM | energy meter | UniFi fixed IP | MAC suffix `66:64` | ? |
+
+### IoT network (`192.168.6.0/24`, VLAN 6, SSID `plopIoT`)
+
+The IoT network is split into a fixed block and a DHCP pool (changed 2026-12-21). Gateway `.1`. Fixed IPs are UniFi client reservations. Sub-blocks of the fixed block: `.30` to `.39` for Shelly devices, `.50` to `.59` for ceiling fans.
+
+| Range | Use |
+|---|---|
+| `.2` to `.99` | Fixed (UniFi reservations only) |
+| `.50` to `.59` | Ceiling fans (inside the fixed block) |
+| `.100` to `.254` | DHCP pool |
+
+| IP | Name | Type | How assigned | Notes |
+|---|---|---|---|---|
+| `192.168.6.2` | SLZB-06 (Thread/Bluetooth) | Zigbee/Thread coordinator | UniFi fixed IP | MAC `d4:8a:fc:aa:69:b7`, currently wired on `192.168.0.219`, reservation is not in use |
+| `192.168.6.3` | WLED matrice1 | LED controller | UniFi fixed IP | MAC `14:33:5c:6b:6b:d4`, offline |
+| `192.168.6.4` | WLED | LED controller | UniFi fixed IP | MAC `00:4b:12:5b:32:90`, offline |
+| `192.168.6.7` | stackchan-voice-e1f150 | M5Stack StackChan voice assistant (ESPHome) | UniFi fixed IP | MAC `44:1b:f6:e1:f1:50`. HA reaches it by IP. Set 2026-12-21 |
+| `192.168.6.10` | SLZB-MR3 | Zigbee coordinator | UniFi fixed IP | MAC `6c:c8:40:32:8b:f7` |
+| `192.168.6.30` | Shelly Pro 3EM | Shelly Pro 3EM (energy meter) | UniFi fixed IP | MAC `3c:e9:0e:6f:66:64`, hostname `shellypro3em400-3ce90e6f6664`. HA Shelly integration host. Moved from `.127` on 2026-12-21 (needed a `Shelly.Reboot` to take the new lease) |
+| `192.168.6.31` | shellypstripg4-206ef102ca7c | Shelly Plug/Power Strip Gen4 | UniFi fixed IP | MAC `20:6e:f1:02:ca:7c`. HA Shelly integration uses this IP. Set 2026-12-21 |
+| `192.168.6.32` | Shelly strip Garden bedroom | Shelly Plug/Power Strip Gen4 | UniFi fixed IP | MAC `d8:85:ac:e2:4d:d8`, hostname `shellypstripg4-d885ace24dd8`. HA Shelly integration host (reconfigured). Moved from DHCP `.109` on 2026-12-21 |
+| `192.168.6.33` | Shelly strip Street bedroom | Shelly Plug/Power Strip Gen4 | UniFi fixed IP | MAC `98:a3:16:7b:19:e4`, hostname `shellypstripg4-98a3167b19e4`. HA Shelly integration host (reconfigured). Moved from DHCP `.234` on 2026-12-21 (needed block/unblock) |
+| `192.168.6.50` | Ventilateur salon | Tuya ceiling fan/light (Wi-Fi) | UniFi fixed IP | MAC `80:64:7c:6a:95:fc`, hostname `lwip0`. HA entities (Tuya Local) `fan.living_room_ceiling_fan` and `light.living_room_ceiling_fan`. Set 2026-12-21, for the Tuya Local integration |
+| `192.168.6.51` | Ventilateur salle a manger | Tuya ceiling fan/light (Wi-Fi) | UniFi fixed IP | MAC `80:64:7c:6a:78:ed`, hostname `lwip0`. HA entities (Tuya Local) `fan.dining_room_ceiling_fan` and `light.dining_room_ceiling_fan`. Powered by the wall switch `switch.sw_dinning1` in HA, which must stay on for the fan to be reachable. Set 2026-12-21. Next fans: `.52` and up, same steps (reserve in UniFi, block/unblock the client so it takes the new lease) |
+
+HA uses Tuya Local entities (fan/light `.living_room_ceiling_fan`, `.dining_room_ceiling_fan`); old Tuya cloud entities retired from config on 2026-12-21.
+
+Other clients on the IoT network without a reservation (DHCP): Dreame vacuum `00:ae:f7:0d:72:60` (`.86`, cloud only), Zendure `34:cd:b0:8f:7b:70` (`.241`), WLED `f4:65:0b:e5:08:6c` (`.181`). Offline in the old fixed range: Yellowstone `8e:87:a2:93:77:10` (`.23`), WLED `f4:65:0b:e5:cd:48` (`.48`).
 
 "Switch port" names the switch and port(s) as shown in UniFi: `rack` is the 16-port rack switch (section below). `?` means not recorded yet, fill it in when you next look. A bonded device uses two ports and is listed with both.
 
