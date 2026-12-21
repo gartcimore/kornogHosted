@@ -11,8 +11,9 @@ The keys leaked through Traefik access logs: Homarr calls the arr apps through T
 | Bazarr | `/docker/appdata/bazarr/config/config.yaml` (`sonarr:` and `radarr:` sections, `apikey`) | Edit, `docker restart bazarr` |
 | Seerr | `/docker/appdata/seerr/settings.json` (`sonarr[]`, `radarr[]`, `apiKey`) | Settings > Services in the UI, or edit and restart |
 | Homarr | integrations Sonarr and Radarr, secret `apiKey` in `/docker/appdata/homarr/db/db.sqlite` (AES-256-CBC with `SECRET_ENCRYPTION_KEY`, format `<cipher hex>.<iv hex>`) | Edit the integration in the Homarr UI. The MCP has no update tool |
+| Home Assistant (192.168.0.30) | `sonarr_api_key` and `radarr_api_key` in `/config/secrets.yaml`, used as `X-Api-Key` by `rest_command.sonarr_queue` / `radarr_queue` (`configuration.yaml`), which the morning briefing script calls | Edit `secrets.yaml` (needs sudo), then call `rest_command.reload` |
 
-Not consumers: Home Assistant (no sonarr/radarr integration), Jellyfin, Lidarr, monitoring (Prometheus only probes the public URLs without a key).
+Not consumers: Jellyfin, Lidarr, monitoring (Prometheus only probes the public URLs without a key).
 
 To rotate: generate `openssl rand -hex 16`, replace the old value in every row above, restart, then check that the old key returns 401 on `/<app>/api/v3/system/status`, Prowlarr's app test is green, and the Homarr widgets show data.
 
