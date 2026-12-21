@@ -2,7 +2,7 @@
 # Writes image age and deploy drift of one compose project as node_exporter
 # textfile metrics, once a day. Read-only: it never pulls, restarts or recreates.
 stack_image_metrics_enabled: true
-# Directory of the compose project (docker-compose.yml, .env, override).
+# Directory of the compose project (docker-compose.yml, .env).
 stack_image_metrics_dir: /opt/parr
 # Metric name prefix, for example arr_container_image_age_days.
 stack_image_metrics_prefix: arr

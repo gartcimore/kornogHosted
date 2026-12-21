@@ -82,7 +82,7 @@ Three experts review the source against the lab described in section 2. **Sec** 
 
 **Sec:** Two containers on `arr` hold `docker.sock` read-write, and are `:latest`. That is root on the guest for anything that breaks Homarr. The source says never mount it.
 **Home:** Homarr uses it to show container status; the gluetun watchdog restarts the VPN and qBittorrent when the tunnel drops. Both are useful. Removing them breaks the dashboard tiles and the VPN self-heal.
-**Ops:** parr already ships a `socket-proxy` service (our override disables it with a profile). Enabling it gives Homarr a read-only API with only `containers` allowed, and the watchdog may need write calls, which the proxy must allow explicitly (to check). It is a compose change in a stack we pin from another repo, tested on the arr guest.
+**Ops:** parr ships a `socket-proxy` service. `arr/docker-compose.yml` no longer contains it (it was disabled and is now removed), so enabling it means adding the service back from parr's compose file. Enabling it gives Homarr a read-only API with only `containers` allowed, and the watchdog may need write calls, which the proxy must allow explicitly (to check). It is a compose change in a stack we pin from another repo, tested on the arr guest.
 **Home:** And `cap_drop: [ALL]` plus `read_only` on 20 containers? No. linuxserver images break with a read-only root. The guests are unprivileged LXC already.
 **Sec:** Accept: hardening flags only on containers we write ourselves or that are known-good (Traefik, Grafana stack, exporters), and as a batch with a test, not now.
 **Verdict: socket: adapt, Next (socket-proxy, read-only for Homarr). Per-container flags: skip for the linuxserver images, adapt later for our own monitoring and rproxy stacks.**
@@ -145,7 +145,7 @@ Three experts review the source against the lab described in section 2. **Sec** 
 | Pin images by digest | **Adapt** (Next) | Own compose files first; arr apps stay on latest |
 | Renovate | **Skip** | Extra service, PR stream for one admin |
 | Non-root, read-only, drop caps | **Adapt** | Our own stacks only; unprivileged LXC already isolates |
-| No `docker.sock` | **Adapt** (Next) | Use the existing parr `socket-proxy` for Homarr and the watchdog |
+| No `docker.sock` | **Adapt** (Next) | Add parr's `socket-proxy` service back to `arr/docker-compose.yml` for Homarr and the watchdog |
 | DMZ node | **Skip** | No public apps |
 | One DB user per app, scan history | **Already done**; run gitleaks (Later) | Roles exist; regex scan clean |
 | Egress filtering | **Skip** for guests; keep IoT and camera rules | Guests need broad egress; IoT and cameras are already isolated |
@@ -184,7 +184,7 @@ Effort in hours. **Owner** says what only the owner can do (sudo password on ori
 | X2 | Dead man's switch: Healthchecks.io check, Grafana always-firing rule posting to it, mail to owner | 1 h | Low | Stop the rule: mail arrives within the grace time | **Free account** | Open |
 | X3 | USB backup freshness: a ping to a Healthchecks.io check after each Ymir USB run, alert after 40 days | 0.5 h | None | | **Physical access to the USB run, account** | Open |
 | X4 | Ship the `ssh` journal to Loki (Alloy `loki.source.journal`), then two alerts: SSH login from outside 192.168.0.0/24 and 192.168.3.0/24, new user created | 3 h | Low: Alloy change, restarts the agent per guest | Log in from a LAN host: appears in Loki. Test the alert by logging in from the VPN range (allowed) and checking it stays quiet | No (needs a quiet hour per guest) | Open |
-| X5 | Docker socket: enable the parr `socket-proxy` for Homarr and the watchdog (read-only, `containers` only), pin both images | 3 h | Medium: Homarr tiles and VPN self-heal depend on it | Homarr shows container status, watchdog restarts gluetun in a test (stop the tunnel) | No (change in `arr/docker-compose.override.yml`), apply in a quiet hour | Open |
+| X5 | Docker socket: add parr's `socket-proxy` service back and use it for Homarr and the watchdog (read-only, `containers` only), pin both images | 3 h | Medium: Homarr tiles and VPN self-heal depend on it | Homarr shows container status, watchdog restarts gluetun in a test (stop the tunnel) | No (change in `arr/docker-compose.override.yml`), apply in a quiet hour | Open |
 | X6 | Entrypoint allow-list on Traefik (`lan-vpn` middleware for `websecure`), with a probe on every name | 1 h | Medium: a wrong range cuts household access; HTTPS gap of seconds on restart | `curl` from LAN and Asphodel returns 200 on all 13 names; from a non-allowed source returns 403 | **Apply in a quiet hour** | Open |
 | X7 | Pin the `:latest` images in our own compose files to the running version | 1 h | Low | `docker compose config` and the running tag match | No | Open |
 | X8 | Proxmox firewall as code, starting on `monitoring`: input drop, allow SSH from the desktop and Prometheus scrapes, Prometheus and Loki only from the guests | 3 h | **Medium to High**: can cut access | Console login ready; check each allowed path before enabling | **orisa root, console access** | Open |

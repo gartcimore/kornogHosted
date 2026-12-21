@@ -36,17 +36,17 @@ ansible_host: "{{ lxc.ip }}"
 # Rewrites /etc/docker/daemon.json and restarts Docker: see docs/monitoring.md.
 docker_host_log_tag: true
 
-# The parr stack at a pinned commit, plus this repo's guest-specific files.
+# The arr stack: arr/docker-compose.yml (imported from gartcimore/parr@f31e9d7 and
+# adapted, see its header) is copied to /opt/parr, the directory the stack has
+# always run from, with the compose project name `parr` (set in the file).
 # arr/.env is encrypted with git-secret; reveal it before running the playbook
 # (git secret reveal). It is copied with mode 0600.
 compose_stacks:
   - name: parr
-    repo: https://github.com/gartcimore/parr.git
-    version: f31e9d7af0f178f27e48fb2543f3fce8769baf58
     systemd_unit: arr
     files:
-      - src: "{{ playbook_dir }}/../arr/docker-compose.override.yml"
-        dest: docker-compose.override.yml
+      - src: "{{ playbook_dir }}/../arr/docker-compose.yml"
+        dest: docker-compose.yml
       - src: "{{ playbook_dir }}/../arr/.env"
         dest: .env
         mode: "0600"

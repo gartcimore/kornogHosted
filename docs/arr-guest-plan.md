@@ -30,7 +30,7 @@ Not moved:
 
 ## Decisions
 
-1. **Same compose file as `parr`, no fork, and no change to `parr`.** Compose loads `docker-compose.override.yml` next to the main file. `arr/docker-compose.override.yml` puts `traefik` and `socket-proxy` in a profile that is never enabled and raises calibre-web's CPU cap from 2 to 3. (An earlier idea, a `proxy` profile inside `parr`, would have stopped Traefik on heimdall at its next update, because heimdall's `.env` has an empty `COMPOSE_PROFILES`.)
+1. **A copy of the `parr` compose file, with no change to `parr`.** Until 2026-12 the guest ran parr's own file plus `arr/docker-compose.override.yml`. Now `arr/docker-compose.yml` is that file imported at `f31e9d7` with the override merged in: `traefik` and `socket-proxy` removed, calibre-web's CPU cap raised from 2 to 3, images pinned (migration: [arr-updates.md](arr-updates.md#migration-from-the-parr-checkout)). (An earlier idea, a `proxy` profile inside `parr`, would have stopped Traefik on heimdall at its next update, because heimdall's `.env` has an empty `COMPOSE_PROFILES`.)
 2. **User IDs: map guest UID/GID 1000 straight to host 1000.** Needed so files created on Ymir are owned by 1000 like today (existing downloads are `1000:1000`, mode 644, and a different UID could not modify them). Requires `root:1000:1` in the host's `/etc/subuid` and `/etc/subgid` and these lines in `/etc/pve/lxc/123.conf`:
    ```
    lxc.idmap: u 0 100000 1000
@@ -44,7 +44,7 @@ Not moved:
 4. **Secrets: the `.env` is encrypted with git-secret** (`arr/.env` is gitignored, `arr/.env.secret` is committed), revealed locally and copied by Ansible with mode 0600. `arr/.env.sample` lists the variables. `HOMARR_SECRET_KEY` must be the same value as on heimdall. The webhook variables are dropped.
 5. **Routing:** a new `rproxy/traefik/dynamic/routes-arr.yml`, one router and service per hostname, pointing at `192.168.0.23:<port>`. Then the UniFi A records for those names move from `192.168.0.20` to `192.168.0.21`.
 6. **Start at boot with the systemd unit** (with the restart fixes from `parr`), installed by Ansible with `WorkingDirectory=/opt/parr`.
-7. **Stack delivery:** Ansible clones `parr` into `/opt/parr` at a pinned commit (`host_vars/arr.yml`), copies the override file and the `.env`, installs `arr.service` and starts it. Update by changing the pinned commit. `DOCKER_CONFIG_DIR=/docker/appdata` and `DATA_DIR=/mnt/dataYmir` stay as on heimdall, so no path inside any app config changes.
+7. **Stack delivery:** Ansible copies `arr/docker-compose.yml` and the `.env` to `/opt/parr`, installs `arr.service` and starts it (originally it cloned `parr` at a pinned commit and added an override file). Update by changing the compose file. `DOCKER_CONFIG_DIR=/docker/appdata` and `DATA_DIR=/mnt/dataYmir` stay as on heimdall, so no path inside any app config changes.
 
 ## Guest definition
 
@@ -58,7 +58,7 @@ Done (uncommitted at the time of writing):
 - `ansible/roles/compose_stack`: clone a repository, copy extra files, install the systemd unit.
 - `ansible/roles/docker_host`: `git` installed.
 - `ansible/group_vars/proxmox.yml`: second drogo mount `/mnt/dataDrogoRW`, read-write, owned by 1000.
-- `ansible/host_vars/arr.yml`, inventory entry, `arr/docker-compose.override.yml`, `arr/.env.sample`.
+- `ansible/host_vars/arr.yml`, inventory entry, `arr/docker-compose.yml`, `arr/.env.sample`.
 
 Still to do:
 - ~~`arr/.env`~~ created from heimdall's `.env` and encrypted (`arr/.env.secret`). `git secret hide` only needs the public key; the YubiKey is needed for `git secret reveal`.
