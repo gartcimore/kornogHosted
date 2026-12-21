@@ -18,7 +18,7 @@ services:
 # PROWLARR
 ############################
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:3.0.2.5780-ls169@sha256:45117ba8439e2337a92ffe38a451a4dafc0be771754d05d88cdf102419d09646
+    image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls173@sha256:1aa1afd6c10534389d0659d61108d9a5a983dff0e7e03e39c93b53a64c2df0e0
     container_name: prowlarr
     environment:
       - PUID=1000
@@ -53,7 +53,7 @@ services:
 # RADARR
 ############################
   radarr:
-    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls328@sha256:044788f5508b7f67a3e0368cdd142c77c4d4cd5aec2efaba53e1a68b6b6231e7
+    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls331@sha256:07d984c203ea7f124d7382cf8155b3a84737f2d7877447259c9d20b69702d994
     container_name: radarr
     environment:
       - PUID=1000
@@ -90,7 +90,7 @@ services:
 # SONARR
 ############################
   sonarr:
-    image: lscr.io/linuxserver/sonarr:4.0.20.3014-ls5@sha256:c7d1df25e428da6c9ace05daea0d34e59522978a3843ea1944812f855af4086c
+    image: lscr.io/linuxserver/sonarr:4.0.20.3014-ls10@sha256:cc6192b35a9e29b784f7ea5f5d0aed048efbecc31289283c502814c51cb56ec7
     container_name: sonarr
     environment:
       - PUID=1000
@@ -127,7 +127,7 @@ services:
 # BAZARR
 ############################
   bazarr:
-    image: lscr.io/linuxserver/bazarr:v1.6.2-ls372@sha256:832820dec70bce9e912c6eee7a95baf6551e03dbc63325a7208daaa455423752
+    image: lscr.io/linuxserver/bazarr:v1.6.3-ls377@sha256:eadd15749fabef3d6a8e4c65488bf71ee4df82e16c8bc7a030abedb0078d3fdb
     container_name: bazarr
     environment:
       - PUID=1000
@@ -163,7 +163,7 @@ services:
 # LIDARR
 ############################
   lidarr:
-    image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls48@sha256:a91ef0642c15c9bd7c4260fee98fa99972c61601e37c8a96411d6a9cf0e9ad40
+    image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls53@sha256:840da67c4cb3994238e3d05002851a0ff8f311eb0a37e622720b1e909ee987c9
     container_name: lidarr
     environment:
       - PUID=1000
@@ -283,7 +283,7 @@ services:
 # HOMARR
 ############################
   homarr:
-      image: ghcr.io/homarr-labs/homarr:v2.13.1@sha256:7b3ab85bad2656be6c940b9d26117254edb6d998aeb5b66dfdc795f2e737802a
+      image: ghcr.io/homarr-labs/homarr:v2.17.1@sha256:b0b3ce2b5c025331b78c899938eefc56e073bfe973cb387a0d44957cf60ef33a
       container_name: homarr
       environment:
         - SECRET_ENCRYPTION_KEY=${HOMARR_SECRET_KEY}
@@ -385,7 +385,7 @@ services:
 # QBITTORRENT		
 ############################
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:5.3.0_v2.1.2-ls487@sha256:3d4c4545d51a690a0df15a2ff99038823a88a9822df8e794526447b9afbd7384
+    image: lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls495@sha256:af8cc154ff9011302b023e3e9b62366e6c5abaadacb9cbb18b8c346a2802835e
     container_name: qbittorrent
     depends_on:
       gluetun:
