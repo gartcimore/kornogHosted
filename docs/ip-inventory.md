@@ -33,6 +33,15 @@ and look in the UniFi client list. A device with a hand-set static IP does not a
 | `.138` | UniFi UPS 2U | UPS, network UPS (NUT) server | to confirm | Powers orisa, drogo and ymir. drogo and ymir use it as their network UPS server. The Ansible role `nut_client` is prepared (orisa as NUT secondary client, shuts down with the NAS units, Discord alerts) but not applied: orisa reads the UPS only after it is applied, see `orisa-proxmox-setup.md` 7b | rack 16 (FE) |
 | `.190` | Shelly Pro 3EM | energy meter | UniFi fixed IP | MAC suffix `66:64` | ? |
 
+### IoT network (`192.168.6.0/24`, VLAN 6, SSID `plopIoT`)
+
+The IoT network's DHCP pool is the whole range (`.6` to `.254`), so there is no address outside the pool. Reservations are fixed IPs in the UniFi client, kept in the `.50` to `.59` block for ceiling fans.
+
+| IP | Name | Type | How assigned | Notes |
+|---|---|---|---|---|
+| `192.168.6.50` | Ventilateur salon | Tuya ceiling fan/light (Wi-Fi) | UniFi fixed IP | MAC `80:64:7c:6a:95:fc`, hostname `lwip0`. Cloud entities `fan.ceiling_fan_salon` and `light.ceiling_fan_salon`. Set 2026-12-21, for the Tuya Local integration |
+| `192.168.6.51` | Ventilateur salle à manger (reserved, not yet set) | Tuya ceiling fan/light | to reserve | Entities `fan.ceiling_fan_dining`, offline at the time. Reserve the next free address (`.52` and up for further fans) when each fan comes online, with the same steps |
+
 "Switch port" names the switch and port(s) as shown in UniFi: `rack` is the 16-port rack switch (section below). `?` means not recorded yet, fill it in when you next look. A bonded device uses two ports and is listed with both.
 
 ### UniFi audit, 2026-12-18 (read through the UniFi API)
