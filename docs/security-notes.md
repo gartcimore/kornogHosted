@@ -31,3 +31,14 @@ ansible-playbook site.yml --limit paperless --tags stacks
 ```
 
 The postgres role changes the role password, the stack deploy restarts Paperless with the new `.env`. Check that the old password is rejected and `docker logs paperless` shows no `OperationalError`.
+
+## Image pinning
+
+Images in the stacks deployed by Ansible are pinned to the version that was running on 2026-12-21, so a redeploy cannot pull a different release:
+
+- `rproxy`: `traefik:v3.7.19@sha256:b7b1b31e6440…` (the digest is the running image; the `v3.7.19` tag on Docker Hub has since been rebuilt, so the digest is what keeps it identical).
+- `jellyfin`: `lscr.io/linuxserver/jellyfin:12.4ubu2604-ls59`.
+
+Not pinned: the `arr` stack (`/opt/parr`, owned by heimdall, not in this repo), and stacks that no Ansible guest deploys today (`acme` on Ymir, `core-keeper`, `infisical`, `it-tools`, `librespeed`, `nginx-proxy`, `speedtest-tracker`, `zigbee2mqtt`). Pin each one from the running container when it is deployed.
+
+Bump: change the tag (and drop or update the digest), then `ansible-playbook site.yml --limit <guest> --tags stacks`.
