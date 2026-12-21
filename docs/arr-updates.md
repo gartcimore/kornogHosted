@@ -186,7 +186,7 @@ Verdict of all three: weekly PRs plus a manual apply. Revisit automerge for the 
 
 | File | What |
 |---|---|
-| `arr/docker-compose.override.yml` | 11 image pins at the running `tag@digest`. Applying it recreates the containers once (the image string changes) but not their versions. The watchdog moves from a `main` build to the 2.1.1 tag, which was cut three minutes later |
+| `arr/docker-compose.override.yml` | 11 image pins at the running `tag@digest`. Applying it recreates the containers once (the image string changes) but not their versions. The watchdog is pinned to the running `main` build by digest (`latest@sha256:077db14a…`), so nothing changes version |
 | `renovate.json` | Compose manager on `arr/` and `alloy/` only, weekly schedule, regex versioning, grouping, `needs-backup` label, no automerge. Passes `renovate-config-validator` |
 | `ansible/roles/stack_image_metrics/`, `ansible/site.yml` | Read-only metrics, opt-in. `ansible-playbook --syntax-check` passes, the script was run against a stubbed `docker` only |
 | `monitoring/grafana/provisioning/alerting/rules-arr-updates.yml` | 4 alert rules, YAML parses. Not loaded in Grafana |
