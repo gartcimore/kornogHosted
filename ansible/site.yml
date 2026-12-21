@@ -126,6 +126,24 @@
           tags: [valkey]
       tags: [valkey]
 
+# Automatic Debian security updates. Guests: applied 2026-12-21. orisa: not applied yet, the owner runs
+# `--limit orisa -K --tags updates` after a --check (docs/security-review-2026-12.md).
+# Run with --limit <hosts> (zigbee is defined but not created yet): --tags updates.
+- name: Automatic security updates
+  hosts: proxmox:guests
+  become: true
+  tasks:
+    - name: Wait for the guest to accept SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+      tags: [always]
+    - name: Unattended upgrades
+      ansible.builtin.include_role:
+        name: unattended_upgrades
+        apply:
+          tags: [updates]
+      tags: [updates]
+
 # Metrics of orisa and every guest (native ones included), scraped by Prometheus on the
 # monitoring guest. Must be able to run on its own: --tags nodeexporter.
 - name: Node metrics

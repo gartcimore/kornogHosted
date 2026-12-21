@@ -32,6 +32,14 @@ ansible-playbook site.yml --limit paperless --tags stacks
 
 The postgres role changes the role password, the stack deploy restarts Paperless with the new `.env`. Check that the old password is rejected and `docker logs paperless` shows no `OperationalError`.
 
+## Security review (2026-12-21)
+
+Full review against the homelab-security-when-not-if checklist, with the phased plan: [security-review-2026-12.md](security-review-2026-12.md). First-hour plan for a suspected compromise: [incident-response.md](incident-response.md).
+
+## Automatic security updates (2026-12-21)
+
+Role `unattended_upgrades` (`ansible-playbook site.yml --limit <host> --tags updates`) installs `unattended-upgrades` and allows only the Debian-Security origin, with no automatic reboot. Third-party repositories (Docker) are never upgraded unattended, because a Docker upgrade restarts every container. Applied on all guests; orisa is open (needs `-K`). Check: `unattended-upgrade --dry-run -v` and `/var/log/unattended-upgrades/`. Undo: delete `/etc/apt/apt.conf.d/20auto-upgrades` and `52-kornoglab-unattended.conf`.
+
 ## Image pinning
 
 Images in the stacks deployed by Ansible are pinned to the version that was running on 2026-12-21, so a redeploy cannot pull a different release:

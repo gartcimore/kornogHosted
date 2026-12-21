@@ -1,0 +1,9 @@
+// Managed by Ansible (role unattended_upgrades). Remove this file and
+// /etc/apt/apt.conf.d/20auto-upgrades to go back.
+Unattended-Upgrade::Origins-Pattern {
+{% for o in unattended_upgrades_origins %}
+        "{{ o }}";
+{% endfor %}
+};
+Unattended-Upgrade::Automatic-Reboot "{{ 'true' if unattended_upgrades_automatic_reboot else 'false' }}";
+Unattended-Upgrade::Remove-Unused-Dependencies "false";

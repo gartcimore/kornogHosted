@@ -1,0 +1,10 @@
+---
+# Automatic Debian security updates on the LXC guests (Debian 13 trixie).
+# Only the Debian-Security origin is allowed, so the Docker, Grafana or any other
+# third-party repository is never upgraded unattended (Docker would restart every
+# container: see docs/monitoring.md, "Log tag and its restart").
+# No automatic reboot: LXC guests share orisa's kernel, and a pending-reboot flag
+# only means that a library or service wants a restart (apply it in a quiet hour).
+unattended_upgrades_origins:
+  - "origin=Debian,codename=${distro_codename}-security,label=Debian-Security"
+unattended_upgrades_automatic_reboot: false
