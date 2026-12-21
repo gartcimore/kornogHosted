@@ -355,3 +355,7 @@ The Element Web UI is served at `https://chat.kornoglab.fr/`. In `routes-matrix.
 - Login: password login works with Element X (tested 2026-12-21). Account provider: `chat.kornoglab.fr`. QR-code login is not available (it needs an OIDC provider; Tuwunel uses password login).
 - **Android needs the "Nearby devices" permission** (French: "Appareils à proximité") for Element X, under Settings > Applications > Element X > Permissions. Without it the app cannot open any connection to a LAN address (`192.168.0.21`): it waits, then shows "Impossible de se connecter à ce fournisseur de compte". Nothing reaches Traefik (checked with tcpdump), while Firefox on the same phone works.
 - After login, verify the new session (emoji comparison with another session, or the security key).
+
+### Alert bot user
+
+`@alerts:chat.kornoglab.fr` posts Grafana and Proxmox alerts to `#homelab` (unencrypted room). Created 2026-12-21 with the one-time maintenance container (stack stopped first): `docker compose run --rm --no-deps -T tuwunel --maintenance --execute "users create-user alerts <password>" --execute "server shutdown"`, then `systemctl start matrix`. The access token comes from `POST /_matrix/client/v3/login` (password login, device `alert-relay`); the bot joined the room itself (it is open to join). The token is `MATRIX_ACCESS_TOKEN` in `monitoring/matrix-relay.secrets.env`. To rotate it, log in again and log the old device out. Relay and Grafana side: [monitoring.md](monitoring.md#alerts-to-matrix).

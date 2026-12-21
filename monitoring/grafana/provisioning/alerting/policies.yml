@@ -6,3 +6,7 @@ policies:
     group_wait: 30s
     group_interval: 5m
     repeat_interval: 12h
+    routes:
+      # Every alert also goes to Matrix (#homelab); the route does not stop at Discord.
+      - receiver: matrix
+        continue: true

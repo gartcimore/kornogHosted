@@ -1,5 +1,6 @@
 apiVersion: 1
 # The webhook URL is read from DISCORD_WEBHOOK_URL in monitoring/.env.
+# The Matrix webhook password is RELAY_PASSWORD in monitoring/matrix-relay.secrets.env.
 contactPoints:
   - orgId: 1
     name: discord
@@ -10,3 +11,14 @@ contactPoints:
           url: $__env{DISCORD_WEBHOOK_URL}
           title: '{{ template "default.title" . }}'
           message: '{{ template "default.message" . }}'
+  # Matrix room #homelab through the matrix-relay container (monitoring/matrix-relay).
+  - orgId: 1
+    name: matrix
+    receivers:
+      - uid: matrix
+        type: webhook
+        settings:
+          url: http://matrix-relay:12345/alerts/homelab
+          httpMethod: POST
+          username: alerts
+          password: $__env{RELAY_PASSWORD}

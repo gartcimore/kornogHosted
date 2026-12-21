@@ -23,7 +23,7 @@ Grafana is provisioned from files: datasources (Prometheus, Loki, by DNS name, a
 
 ## Alerts
 
-All go to the Discord webhook already used by `nut` and `disk_alert`, through one Grafana contact point.
+All go to the Discord webhook already used by `nut` and `disk_alert`, through one Grafana contact point, and also to Matrix (see [Alerts to Matrix](#alerts-to-matrix)).
 
 | Rule | Fires when |
 |---|---|
@@ -45,6 +45,38 @@ All go to the Discord webhook already used by `nut` and `disk_alert`, through on
 | Reboot pending for over 14 days | `node_reboot_required` is 1 for 14 days |
 
 Not covered: "backup job failed". `pve-exporter` does not report vzdump results. Proxmox's own Discord notification for backups remains the path for that. `disk_alert` and `boot_alert` stay as they are: they work when monitoring is down.
+
+## Alerts to Matrix
+
+Alerts also reach the Matrix room `#homelab:chat.kornoglab.fr`, next to Discord (Discord is unchanged).
+
+- **Relay:** `matrix-relay` in `monitoring/docker-compose.yml`, image `metio/matrix-alertmanager-receiver` (small maintained Go service, no custom code). It takes an Alertmanager-format webhook, which Grafana's webhook contact point already sends, and posts it to the room as the bot `@alerts:chat.kornoglab.fr`. Config: `monitoring/matrix-relay/config.yml` (message template, room mapping). The listener is published on the guest's LAN address only (`192.168.0.27:12345`, no Traefik route) and needs basic auth (user `alerts`).
+- **Secrets:** `monitoring/matrix-relay.secrets.env` (git-secret, `.secret` committed): `MATRIX_ACCESS_TOKEN` (bot) and `RELAY_PASSWORD` (basic auth). Grafana also reads the file (env_file) for `RELAY_PASSWORD`.
+- **Grafana:** contact point `matrix` (webhook to `http://matrix-relay:12345/alerts/homelab`) and a child route with `continue: true` in `policies.yml`, so every alert goes to Discord and Matrix. Test a contact point from the UI (Alerting > Contact points > matrix > Test).
+- **Why not Grafana straight to the Matrix API:** the send endpoint needs a unique transaction id per message, a webhook has a fixed URL. The relay makes the id.
+
+### Proxmox (orisa) notifications to Matrix
+
+The relay URL answers from orisa (`curl` with the basic-auth password from a 0600 file: HTTP 200, without auth 401). PVE 9 supports webhook targets. [OWNER] as root on orisa. `RELAY_PASSWORD` is in `/opt/monitoring/matrix-relay.secrets.env` on the monitoring guest; type it at the prompt so it stays out of the shell history:
+
+```bash
+read -rs -p 'RELAY_PASSWORD: ' RP; echo
+b64() { printf '%s' "$1" | base64 -w0; }
+BODY='{"alerts":[{"status":"firing","labels":{"alertname":{{ json title }},"severity":{{ json severity }}},"annotations":{"summary":{{ json message }}}}]}'
+pvesh create /cluster/notifications/endpoints/webhook \
+  --name matrix-relay --method post \
+  --url http://192.168.0.27:12345/alerts/homelab \
+  --header "name=Content-Type,value=$(b64 application/json)" \
+  --header "name=Authorization,value=$(b64 '{{ secrets.auth }}')" \
+  --secret "name=auth,value=$(b64 "Basic $(printf 'alerts:%s' "$RP" | base64 -w0)")" \
+  --body "$(b64 "$BODY")"
+pvesh create /cluster/notifications/matchers --name matrix-all --target matrix-relay \
+  --comment 'All notifications (backups, replication, fencing, updates) to Matrix'
+unset RP
+pvesh create /cluster/notifications/targets/matrix-relay/test
+```
+
+The matcher has no filter, so every severity goes to Matrix: backup results (`info` when they succeed), replication, fencing and package updates. To keep only problems, add `--match-severity warning,error,unknown`. The last command sends a test message to `#homelab`. The same is available in the web UI: Datacenter > Notifications. If a message arrives as an escaped blob, check the body template (Handlebars `json` helper) in the target's settings.
 
 ## PostgreSQL monitoring
 
