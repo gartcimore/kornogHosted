@@ -40,7 +40,7 @@ The IoT network's DHCP pool is the whole range (`.6` to `.254`), so there is no 
 | IP | Name | Type | How assigned | Notes |
 |---|---|---|---|---|
 | `192.168.6.50` | Ventilateur salon | Tuya ceiling fan/light (Wi-Fi) | UniFi fixed IP | MAC `80:64:7c:6a:95:fc`, hostname `lwip0`. Cloud entities `fan.ceiling_fan_salon` and `light.ceiling_fan_salon`. Set 2026-12-21, for the Tuya Local integration |
-| `192.168.6.51` | Ventilateur salle à manger (reserved, not yet set) | Tuya ceiling fan/light | to reserve | Entities `fan.ceiling_fan_dining`, offline at the time. Reserve the next free address (`.52` and up for further fans) when each fan comes online, with the same steps |
+| `192.168.6.51` | Ventilateur salle a manger | Tuya ceiling fan/light (Wi-Fi) | UniFi fixed IP | MAC `80:64:7c:6a:78:ed`, hostname `lwip0`. Cloud entities `fan.ceiling_fan_dining` and `light.ceiling_fan_dining`. Powered by the wall switch `switch.sw_dinning1` in HA, which must stay on for the fan to be reachable. Set 2026-12-21. Next fans: `.52` and up, same steps (reserve in UniFi, block/unblock the client so it takes the new lease) |
 
 "Switch port" names the switch and port(s) as shown in UniFi: `rack` is the 16-port rack switch (section below). `?` means not recorded yet, fill it in when you next look. A bonded device uses two ports and is listed with both.
 
