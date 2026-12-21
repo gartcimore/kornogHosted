@@ -1,0 +1,180 @@
+# Image update alerts for the arr stack. The metrics come from the
+# stack_image_metrics role (opt-in: ansible-playbook site.yml --limit arr --tags imagemetrics).
+# noDataState is OK, so nothing fires until the role is applied.
+# shortcut: the age alert skips gluetun, its watchdog and calibre-web-automated, whose
+# upstreams release a few times a year; Renovate covers them. Revisit when that changes.
+apiVersion: 1
+groups:
+- orgId: 1
+  name: arr-updates
+  folder: Homelab
+  interval: 5m
+  rules:
+  - uid: arr-image-old
+    title: Arr image older than 75 days
+    condition: C
+    for: 1h
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: '{{ $labels.container }} runs an image built over 75 days ago: no update was applied for 10 weeks. Check the Renovate pull requests.'
+    labels:
+      severity: warning
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: arr_container_image_age_days{container!~"gluetun|gluetun-qbt-watchdog|calibre-web-automated"}
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 75
+  - uid: arr-image-pending
+    title: Arr image changed but not applied
+    condition: C
+    for: 30m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: '{{ $labels.container }} runs another image than the compose files name: the deploy did not finish. Run the stacks play again or roll back.'
+    labels:
+      severity: warning
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: arr_container_image_pending
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: arr-container-unhealthy
+    title: Arr container not running or unhealthy
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: '{{ $labels.container }} is not running or not healthy (checked daily, plus the alert on the unit). After an update: docker logs {{ $labels.container }}, then roll back.'
+    labels:
+      severity: warning
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: arr_container_unhealthy
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: arr-metrics-stale
+    title: Arr image metrics not refreshed for 2 days
+    condition: C
+    for: 1h
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: 'The arr-image-metrics timer did not write its file for 2 days.'
+    labels:
+      severity: warning
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: time() - arr_image_metrics_timestamp_seconds
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 172800

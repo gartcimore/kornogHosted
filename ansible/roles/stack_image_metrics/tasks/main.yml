@@ -1,0 +1,42 @@
+---
+- name: The role is off until stack_image_metrics_enabled is true
+  ansible.builtin.debug:
+    msg: stack_image_metrics is disabled, nothing is changed.
+  when: not (stack_image_metrics_enabled | bool)
+
+- name: Image metrics
+  when: stack_image_metrics_enabled | bool
+  block:
+    - name: Packages (jq reads the compose config)
+      ansible.builtin.apt:
+        name: jq
+        state: present
+        cache_valid_time: 3600
+
+    - name: Script
+      ansible.builtin.copy:
+        src: stack-image-metrics
+        dest: /usr/local/sbin/stack-image-metrics
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Units
+      ansible.builtin.template:
+        src: "stack-image-metrics.{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ stack_image_metrics_prefix }}-image-metrics.{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: [service, timer]
+      notify: Reload systemd
+
+    - name: Run pending handlers before the timer is enabled
+      ansible.builtin.meta: flush_handlers
+
+    - name: Timer enabled
+      ansible.builtin.systemd_service:
+        name: "{{ stack_image_metrics_prefix }}-image-metrics.timer"
+        enabled: true
+        state: started
+      when: not ansible_check_mode

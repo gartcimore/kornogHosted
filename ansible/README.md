@@ -24,6 +24,7 @@ Rebuilds the configuration described in [`docs/orisa-proxmox-setup.md`](../docs/
 | `roles/node_exporter` | `prometheus-node-exporter` (apt) on orisa and every guest, listening on the host's LAN address, port 9100. Scraped by Prometheus on `monitoring`. Tag `nodeexporter` |
 | `roles/compose_stack` | Copies `rproxy/` (and other stacks) to `/opt/<name>` and runs `docker compose up -d`. A stack with `cert_watch` also gets a timer (daily) that restarts its container when the certificate files change (`rproxy`: Traefik). Tag `stacks` |
 | `host_vars/zigbee.yml` | Guest `zigbee` (VMID 124): Zigbee2MQTT only, via `compose_stack` (stack with `dirs` and `files`, no `src`, because of `secret.yaml`; `force: false` keeps a migrated `configuration.yaml`). Created and deployed by `--limit orisa,zigbee`, see [`docs/zigbee2mqtt-migration.md`](../docs/zigbee2mqtt-migration.md) |
+| `roles/stack_image_metrics` | Opt-in (`--tags imagemetrics`, never part of a normal run). Daily read-only node_exporter textfile metrics: image age and "changed but not applied" per container of one compose project. Today: `arr`. See `docs/arr-updates.md` |
 | `roles/ymir_stack` | Deploys compose stacks to Ymir (Synology DSM) over plain SSH from the controller. Group `nas`, host `ymir`, tag `ymir` (never part of a normal run). Today: `acme`. See "Stacks on Ymir" below |
 
 ## Set up the controller (once)
