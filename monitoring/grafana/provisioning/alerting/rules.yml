@@ -644,6 +644,50 @@ groups:
             type: gt
             params:
             - 0
+  - uid: proxmox-updates-30d
+    # Proxmox packages are never upgraded unattended (role unattended_upgrades allows
+    # Debian-Security only). This reminds to run apt full-upgrade on orisa by hand.
+    title: Proxmox updates pending for over 30 days
+    condition: C
+    for: 720h
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: '{{ $labels.instance }} has had Proxmox updates waiting for 30 days: plan a quiet hour for apt full-upgrade (Node > Updates), and a reboot if a new kernel arrives.'
+    labels:
+      severity: warning
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: sum by (instance) (apt_upgrades_pending{origin=~"Proxmox.*"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
   - uid: reboot-required-14d
     title: Reboot pending for over 14 days
     condition: C
