@@ -1,0 +1,17 @@
+# Mealie on the mealie guest (CT 132, 192.168.0.32). LAN only: lan-vpn (LAN plus the
+# WireGuard subnet), defined in routes-matrix.yml. It has its own login, no forward-auth.
+# The file provider does not expand variables, so the domain is written out.
+# After editing, `ansible-playbook site.yml --limit rproxy --tags stacks` deploys it.
+http:
+  routers:
+    mealie:
+      rule: Host(`recipes.kornoglab.fr`)
+      entryPoints: [websecure]
+      tls: {}
+      middlewares: [lan-vpn]
+      service: mealie
+  services:
+    mealie:
+      loadBalancer:
+        servers:
+          - url: http://192.168.0.32:9000

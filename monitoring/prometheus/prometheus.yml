@@ -24,6 +24,7 @@ scrape_configs:
       - { targets: ["192.168.0.26:9100"], labels: { host: db } }
       - { targets: ["192.168.0.27:9100"], labels: { host: monitoring } }
       - { targets: ["192.168.0.28:9100"], labels: { host: paperless } }
+      - { targets: ["192.168.0.32:9100"], labels: { host: mealie } }
       - { targets: ["192.168.0.29:9100"], labels: { host: valkey } }
       - { targets: ["192.168.0.31:9100"], labels: { host: matrix } }
     relabel_configs:
@@ -64,6 +65,7 @@ scrape_configs:
           - https://prowlarr.kornoglab.fr
           - https://qbittorrent.kornoglab.fr
           - https://radarr.kornoglab.fr
+          - https://recipes.kornoglab.fr
           - https://seerr.kornoglab.fr
           - https://sonarr.kornoglab.fr
     relabel_configs:

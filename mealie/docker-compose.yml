@@ -1,0 +1,39 @@
+# Mealie recipe manager on the `mealie` guest (CT 132, 192.168.0.32), deployed to
+# /opt/mealie. LAN and VPN only (Traefik route with lan-vpn). Runbook: docs/mealie.md
+#
+# One container. The database is the `db` guest (PostgreSQL over TLS). Its URL, with the
+# password, is POSTGRES_URL_OVERRIDE in .env (git-secret, see mealie/make-secrets.sh).
+services:
+  mealie:
+    image: ghcr.io/mealie-recipes/mealie:v3.33.0@sha256:43e341f29ce3929e90ba3492e6f72046793bb18833d81138b0b0149903882392
+    container_name: mealie
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+    env_file: .env                  # POSTGRES_URL_OVERRIDE
+    environment:
+      TZ: Europe/Paris
+      PUID: "1000"
+      PGID: "1000"
+      BASE_URL: https://recipes.kornoglab.fr
+      # Accounts are created by an admin. The first login is the default admin: see docs/mealie.md.
+      ALLOW_SIGNUP: "false"
+      # No API docs page on a LAN service.
+      API_DOCS: "false"
+      DB_ENGINE: postgres
+      # The db guest only accepts TLS. The wildcard certificate is Let's Encrypt, so the
+      # system trust store verifies it, name included (same as paperless). The URL is in
+      # .env: postgresql://mealie:<password>@db.kornoglab.fr:5432/mealie?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt
+      # One worker, as upstream recommends.
+      UVICORN_WORKERS: "1"
+    deploy:
+      resources:
+        limits:
+          # Upstream recommends a limit: Python otherwise keeps memory it does not need.
+          memory: 900M
+    volumes:
+      # Recipe images, assets and Mealie's own backups (data/backups): local disk, covered by vzdump.
+      - data:/app/data
+
+volumes:
+  data:

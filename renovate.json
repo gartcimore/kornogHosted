@@ -9,7 +9,8 @@
   ],
   "includePaths": [
     "arr/**",
-    "alloy/**"
+    "alloy/**",
+    "mealie/**"
   ],
   "timezone": "Europe/Paris",
   "schedule": [
