@@ -24,7 +24,7 @@ get() { sed -n "s/^$2=//p" "$1" | head -n 1; }
 pg=$(get "$pg_file" PG_PASSWORD_MEALIE)
 [[ -n $pg ]] || { echo "PG_PASSWORD_MEALIE is missing in $pg_file" >&2; exit 1; }
 install -m 600 /dev/null "$env_file"
-printf 'POSTGRES_URL_OVERRIDE=postgresql://mealie:%s@db.kornoglab.fr:5432/mealie?sslmode=verify-full&sslrootcert=system\n' "$pg" > "$env_file"
+printf 'POSTGRES_URL_OVERRIDE=postgresql://mealie:%s@db.kornoglab.fr:5432/mealie?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt\n' "$pg" > "$env_file"
 echo "POSTGRES_URL_OVERRIDE: written from PG_PASSWORD_MEALIE"
 echo "Files: $env_file, $pg_file (mode $(stat -c %a "$env_file"), $(stat -c %a "$pg_file"))"
 echo "Next: git secret add mealie/.env postgres/db-passwords.env && git secret hide"

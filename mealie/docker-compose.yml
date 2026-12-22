@@ -23,7 +23,7 @@ services:
       DB_ENGINE: postgres
       # The db guest only accepts TLS. The wildcard certificate is Let's Encrypt, so the
       # system trust store verifies it, name included (same as paperless). The URL is in
-      # .env: postgresql://mealie:<password>@db.kornoglab.fr:5432/mealie?sslmode=verify-full&sslrootcert=system
+      # .env: postgresql://mealie:<password>@db.kornoglab.fr:5432/mealie?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt
       # One worker, as upstream recommends.
       UVICORN_WORKERS: "1"
     deploy:

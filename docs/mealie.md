@@ -10,7 +10,7 @@ Read on 2026-12-22. Re-check before applying.
 |---|---|---|
 | Mealie | `ghcr.io/mealie-recipes/mealie:v3.33.0@sha256:43e341f29ce3929e90ba3492e6f72046793bb18833d81138b0b0149903882392` (index digest read from ghcr.io, released 2026-12-12). 3.33.0 replaces `orjson` after published advisories, so do not pin older | [release](https://github.com/mealie-recipes/mealie/releases/tag/v3.33.0) |
 
-- **Database:** `DB_ENGINE=postgres`. SSL options have no variable of their own. `POSTGRES_URL_OVERRIDE` takes a full URL (`postgresql://...`, rewritten to `postgresql+psycopg2://`), so `?sslmode=verify-full&sslrootcert=system` goes in the query string. Sources: [backend config](https://mealie.io/documentation/getting-started/installation/backend-config/) and `mealie/core/settings/db_providers.py` at v3.33.0. The driver is `psycopg2-binary` 2.9.13 (bundled libpq). The password is alphanumeric, so no URL escaping is needed.
+- **Database:** `DB_ENGINE=postgres`. SSL options have no variable of their own. `POSTGRES_URL_OVERRIDE` takes a full URL (`postgresql://...`, rewritten to `postgresql+psycopg2://`), so `?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt` goes in the query string. Sources: [backend config](https://mealie.io/documentation/getting-started/installation/backend-config/) and `mealie/core/settings/db_providers.py` at v3.33.0. The driver is `psycopg2-binary` 2.9.13 (bundled libpq). The password is alphanumeric, so no URL escaping is needed.
 - **Signup:** `ALLOW_SIGNUP=false` is the default since 1.4.0 and is set explicitly. `API_DOCS=false` hides the API docs page.
 - **Memory:** upstream recommends a container memory limit (docs example 1000M) because Python keeps memory it does not need. Set to 900M here. One uvicorn worker (default).
 - **Data:** `/app/data` holds recipe images, assets and Mealie's own backups (`data/backups`). Docker volume on the guest disk.
@@ -100,8 +100,7 @@ All from `ansible/` in your clone, on branch `feat/mealie` (or `main` after the 
 
 ## 7. Not verified yet
 
-- Nothing has run. The image was not pulled and the compose file was not started.
-- `sslrootcert=system` with the bundled libpq of `psycopg2-binary` 2.9.13 and the image's CA store: the likeliest thing to need a tweak at first start.
+- `sslrootcert=system` does not work: the OpenSSL bundled in `psycopg2-binary` ignores it ("certificate verify failed"), so the URL points at the image's CA file `/etc/ssl/certs/ca-certificates.crt` instead.
 - Whether Mealie's backup feature writes a usable archive on PostgreSQL (upstream docs only).
 - The vzdump job scope (section 5).
 - Memory: 1280 MB and the 900M cap are estimates.
