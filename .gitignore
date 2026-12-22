@@ -27,3 +27,6 @@ traefik-dashboard/users
 
 # Plaintext Matrix registration token (matrix/make-secrets.sh); commit matrix/.env.secret only.
 matrix/.env
+
+# Plaintext Mealie database URL (mealie/make-secrets.sh); commit mealie/.env.secret only.
+mealie/.env

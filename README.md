@@ -10,6 +10,7 @@ Infrastructure as code for the kornoglab homelab: Ansible that builds the Proxmo
 | [rproxy/](rproxy/) | Traefik on the `rproxy` guest. Routes are files in `rproxy/traefik/dynamic/` |
 | [monitoring/](monitoring/), [alloy/](alloy/) | Prometheus, Loki, Grafana, exporters and the log agent |
 | [paperless/](paperless/), [valkey/](valkey/), [postgres/](postgres/) | Paperless-ngx and the shared Valkey and PostgreSQL secrets and samples |
+| [mealie/](mealie/) | Mealie recipe manager, see [docs/mealie.md](docs/mealie.md) |
 | [matrix/](matrix/) | Matrix chat stack (Tuwunel + Element Web), see [docs/matrix.md](docs/matrix.md) |
 | [arr/](arr/), [jellyfin/](jellyfin/) | Media stacks |
 | [acme/](acme/) | Let's Encrypt wildcard certificate via acme.sh + OVH DNS-01 (runs on Ymir) |
@@ -96,6 +97,7 @@ git commit -m "re-encrypt secrets for new member"
 | [orisa-proxmox-setup.md](docs/orisa-proxmox-setup.md) | Proxmox host setup guide |
 | [monitoring.md](docs/monitoring.md) | Monitoring stack |
 | [matrix.md](docs/matrix.md) | Matrix chat (Tuwunel + Element Web, LAN only): runbook, files written, not yet applied |
+| [mealie.md](docs/mealie.md) | Mealie recipe manager (LAN and VPN only): plan, owner steps, rollback, not yet applied |
 | [paperless.md](docs/paperless.md) | Paperless-ngx and Valkey runbook |
 | [traefik-dashboard.md](docs/traefik-dashboard.md) | Traefik dashboard behind basic auth |
 | [ymir-backup.md](docs/ymir-backup.md) | Ymir USB backup and restore |

@@ -30,6 +30,8 @@ postgres_server_services:
     clients: ["192.168.0.25"]
   - name: paperless
     clients: ["192.168.0.28"]
+  - name: mealie
+    clients: ["192.168.0.32"]
 # Read-only login for monitoring (postgres_exporter and the Grafana datasource, both on
 # the monitoring guest). pg_monitor: statistics and settings, no table data. On paperless:
 # CONNECT and SELECT on the public schema only, so no other database is readable.
