@@ -1,0 +1,5 @@
+# Read by the Doco-CD instance on the monitoring guest (poll `target: monitoring`).
+# `name` is the Compose project name of the running stack (/opt/alloy => alloy).
+name: alloy
+working_dir: alloy
+reference: main

@@ -13,6 +13,13 @@ scrape_configs:
     static_configs:
       - targets: ["loki:3100"]
 
+  # Doco-CD pilot on this guest (doco-cd/docker-compose.yml), metrics on the
+  # monitoring Docker network only.
+  - job_name: doco-cd
+    static_configs:
+      - targets: ["doco-cd:9120"]
+        labels: { host: monitoring }
+
   # prometheus-node-exporter (apt, role node_exporter) on orisa and each guest.
   # Add `zigbee` (192.168.0.24:9100) when that guest is created.
   - job_name: node

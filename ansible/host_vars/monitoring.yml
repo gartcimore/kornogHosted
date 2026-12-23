@@ -60,9 +60,10 @@ compose_stacks:
       - { src: "{{ playbook_dir }}/../monitoring/pve.env", dest: pve.env, mode: "0600" }
       - { src: "{{ playbook_dir }}/../monitoring/matrix-relay/config.yml", dest: matrix-relay/config.yml }
       - { src: "{{ playbook_dir }}/../monitoring/matrix-relay.secrets.env", dest: matrix-relay.secrets.env, mode: "0600" }
-  # Log agent, same stack as on the other Docker guests.
-  - name: alloy
-    systemd_unit: alloy
+  # Doco-CD pilot (docs/doco-cd-evaluation.md). It polls main and deploys the
+  # alloy stack listed in .doco-cd.monitoring.yml, so alloy is no longer here.
+  # No systemd unit: `restart: unless-stopped` is enough. It joins the network
+  # of the monitoring stack, which must be up first (listed above).
+  - name: doco-cd
     files:
-      - { src: "{{ playbook_dir }}/../alloy/docker-compose.yml", dest: docker-compose.yml }
-      - { src: "{{ playbook_dir }}/../alloy/config.alloy", dest: config.alloy }
+      - { src: "{{ playbook_dir }}/../doco-cd/docker-compose.yml", dest: docker-compose.yml }
