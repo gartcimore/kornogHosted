@@ -3,3 +3,9 @@
   ansible.builtin.service:
     name: prometheus-node-exporter
     state: restarted
+    daemon_reload: true
+
+- name: Clear failed openipmi
+  ansible.builtin.command: systemctl reset-failed openipmi.service
+  changed_when: true
+  failed_when: false

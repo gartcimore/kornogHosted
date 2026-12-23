@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+# node_exporter binds the LAN address only. At boot it can start before that address
+# exists ("bind: cannot assign requested address"); systemd then gives up after 5 quick
+# restarts. Seen on matrix and mealie after the 2026-12-22 orisa reboot.
+# Wait for the network, and keep retrying every 5 s instead of giving up.
+[Unit]
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Restart=on-failure
+RestartSec=5s

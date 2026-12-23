@@ -15,6 +15,23 @@
     mode: "0644"
   notify: Restart node exporter
 
+- name: Node exporter drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/prometheus-node-exporter.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Node exporter waits for the LAN address at boot and keeps retrying
+  ansible.builtin.template:
+    src: boot-order.conf.j2
+    dest: /etc/systemd/system/prometheus-node-exporter.service.d/boot-order.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart node exporter
+
 - name: Run pending handlers before the service check
   ansible.builtin.meta: flush_handlers
 
@@ -23,3 +40,19 @@
     name: prometheus-node-exporter
     state: started
     enabled: true
+
+# prometheus-node-exporter-collectors recommends ipmitool, which pulls openipmi. No host
+# here has an IPMI device (no /dev/ipmi*), so openipmi.service fails at every boot and is
+# the only failed unit on orisa and the guests. Keep the package, do not start the service.
+- name: Check for the openipmi service
+  ansible.builtin.stat:
+    path: /etc/init.d/openipmi
+  register: node_exporter_openipmi
+
+- name: openipmi is disabled (no IPMI device)
+  ansible.builtin.service:
+    name: openipmi
+    state: stopped
+    enabled: false
+  when: node_exporter_openipmi.stat.exists
+  notify: Clear failed openipmi
