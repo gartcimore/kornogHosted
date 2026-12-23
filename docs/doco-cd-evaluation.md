@@ -1,6 +1,6 @@
 # Doco-CD evaluation
 
-Status: evaluation only, read from the documentation. Nothing was installed, started or changed in the lab, and nothing here was tested. Written 2026-12-21.
+Status: the evaluation (sections 1 to 8) was read from the documentation and not tested, written 2026-12-21. The pilot was approved and applied on 2026-12-23, see "Pilot status" at the end.
 
 ## Summary
 
@@ -152,3 +152,22 @@ Lower-ranked: git-secret is not readable (section 2.5), the Doco-CD `/data` volu
 - Not verified: remote `include:` of parr with our override, an absolute `env_files:` path to a host `.env`, how Doco-CD maps relative bind mounts on the host (`DATA_HOST_PATH`), whether `reference:` accepts a commit SHA (docs say branch or tag), and Prometheus scrape of the metrics port from another container.
 - The Techno Tim article body could not be read through the fetch tool. The open issue list was only sampled (one open bug label: a scheduled job firing twice when two instances share a daemon, [#1901](https://github.com/kimdre/doco-cd/issues/1901); irrelevant to per-guest instances).
 - Public repo: this document contains no public IP, external port or router detail, only private LAN guest addresses already used in other docs.
+
+## Pilot status (2026-12-23)
+
+The owner approved the pilot on 2026-12-23 with these changes from section 6:
+
+- **Doco-CD watches `main`.** There is no `deploy` branch. The `deploy` rulesets were removed on 2026-12-23. Wherever sections 2 to 7 say `deploy`, read `main`.
+- **Poll interval 15 minutes** (900 s), not 5.
+- **Protection of `main`:** pull request required, squash merge only, required signatures, no force push, no deletion. The owner squash-merges, and GitHub signs that commit, so unsigned commits on feature branches are fine.
+- **Scope:** only `alloy` on `monitoring` (`.doco-cd.monitoring.yml`). Doco-CD is `doco-cd/docker-compose.yml`, version 0.144.0 pinned with digest, owned by Ansible (`compose_stacks` of `monitoring`), no systemd unit. Metrics are on the monitoring Docker network only (`doco-cd:9120`, Prometheus job `doco-cd`). No published port, no webhook secret, no API key, no token.
+- **Alerts** (Grafana, Matrix and Discord): `Doco-CD deployment failed` (`increase(doco_cd_deployment_errors_total[15m]) > 0`) and `Doco-CD cannot poll the repository` (`increase(doco_cd_poll_errors_total[1h]) > 2`, sized for the 15-minute interval). `doco-cd` is also in the `Target down` rule.
+- **Applied from the feature branch**, before the merge. Until the merge, `main` has no `.doco-cd.monitoring.yml`: the poll logs `configuration file not found` and deploys nothing, and `alloy` keeps running as Ansible left it. That error does not increase `doco_cd_poll_errors_total`, so no alert fires for it.
+- **Handover of alloy:** the `alloy` systemd unit (`docker compose up` in the foreground, `Restart=always`) was disabled and removed on the guest, and alloy was restarted detached with `restart: unless-stopped`. Left in place, the unit would have restarted `compose up` from `/opt/alloy` each time Doco-CD recreated the container.
+- **Network:** `doco-cd` joins `monitoring_default`, which the monitoring stack creates. A `docker compose down` of monitoring cannot remove that network while `doco-cd` is attached; Compose warns and carries on.
+
+Verified after the apply: containers up, `doco-cd` healthy, polling `main` works, Prometheus target `doco-cd` up, Grafana provisioning finished without error, alloy still ships logs to Loki.
+
+To verify after the merge: first poll adopts alloy (one recreate), second poll is a no-op, a trivial `alloy/` change deploys, and `git revert` rolls it back.
+
+Undo: remove `doco-cd` from `compose_stacks` and put the `alloy` entry back (with `systemd_unit: alloy`), run `--tags stacks --limit monitoring`, then `docker compose -p doco-cd down -v` on the guest. Remove the `doco-cd` scrape job, the two alerts and the `doco-cd/**` Renovate path.

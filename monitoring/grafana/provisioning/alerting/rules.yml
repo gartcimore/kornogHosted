@@ -26,7 +26,7 @@ groups:
       datasourceUid: prometheus
       model:
         refId: A
-        expr: 1 - up{job=~"node|traefik|loki|pve|postgres|snmp"}
+        expr: 1 - up{job=~"node|traefik|loki|pve|postgres|snmp|doco-cd"}
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -775,3 +775,87 @@ groups:
             type: gt
             params:
             - 0
+  - uid: doco-cd-deploy-errors
+    title: Doco-CD deployment failed
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Doco-CD failed to deploy '{{ $labels.deployment }}' in the last 15 minutes (see docker logs doco-cd on monitoring).
+    labels:
+      severity: warning
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 1800
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: sum by (deployment) (increase(doco_cd_deployment_errors_total[15m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: doco-cd-poll-errors
+    title: Doco-CD cannot poll the repository
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Doco-CD had more than 2 failed polls (15-minute interval) of {{ $labels.repository }} in the last hour.
+    labels:
+      severity: warning
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 3900
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: sum by (repository) (increase(doco_cd_poll_errors_total[1h]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 2
