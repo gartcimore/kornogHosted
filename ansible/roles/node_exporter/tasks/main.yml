@@ -40,3 +40,19 @@
     name: prometheus-node-exporter
     state: started
     enabled: true
+
+# prometheus-node-exporter-collectors recommends ipmitool, which pulls openipmi. No host
+# here has an IPMI device (no /dev/ipmi*), so openipmi.service fails at every boot and is
+# the only failed unit on orisa and the guests. Keep the package, do not start the service.
+- name: Check for the openipmi service
+  ansible.builtin.stat:
+    path: /etc/init.d/openipmi
+  register: node_exporter_openipmi
+
+- name: openipmi is disabled (no IPMI device)
+  ansible.builtin.service:
+    name: openipmi
+    state: stopped
+    enabled: false
+  when: node_exporter_openipmi.stat.exists
+  notify: Clear failed openipmi
