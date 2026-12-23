@@ -15,6 +15,23 @@
     mode: "0644"
   notify: Restart node exporter
 
+- name: Node exporter drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/prometheus-node-exporter.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Node exporter waits for the LAN address at boot and keeps retrying
+  ansible.builtin.template:
+    src: boot-order.conf.j2
+    dest: /etc/systemd/system/prometheus-node-exporter.service.d/boot-order.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart node exporter
+
 - name: Run pending handlers before the service check
   ansible.builtin.meta: flush_handlers
 
