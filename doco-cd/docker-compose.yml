@@ -1,0 +1,47 @@
+# Doco-CD pilot on the `monitoring` guest (192.168.0.27), deployed to /opt/doco-cd.
+# It polls this repository (branch main) and deploys only the stacks listed in
+# .doco-cd.monitoring.yml (today: alloy). Evaluation and pilot status:
+# docs/doco-cd-evaluation.md. Other stacks stay with Ansible.
+#
+# Hardening: no published port (no API, no webhook), no WEBHOOK_SECRET, no
+# API_KEYS, no GIT_ACCESS_TOKEN (public repository). The metrics server (9120)
+# listens inside the monitoring Docker network only, where Prometheus scrapes
+# `doco-cd:9120`. The Docker socket is mounted read-write: anyone who can push
+# to main can run containers as root on this guest.
+# Doco-CD is updated through a Renovate PR plus `ansible-playbook --tags stacks`
+# (not self-updating).
+services:
+  app:
+    image: ghcr.io/kimdre/doco-cd:0.144.0@sha256:29cb8691c16df8a65fb1248ae6dafe901dfeb4c68ff889a00321b298997e455e
+    container_name: doco-cd
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Paris
+      POLL_CONFIG: |
+        - url: https://github.com/gartcimore/kornogHosted.git
+          reference: main
+          interval: 900
+          target: monitoring
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - data:/data
+    networks:
+      - monitoring
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      start_period: 15s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  # Created by the monitoring stack (project `monitoring`, network `default`).
+  monitoring:
+    name: monitoring_default
+    external: true
+
+volumes:
+  data:
