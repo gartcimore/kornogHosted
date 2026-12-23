@@ -10,7 +10,12 @@
   "includePaths": [
     "arr/**",
     "alloy/**",
-    "mealie/**"
+    "mealie/**",
+    "rproxy/**",
+    "jellyfin/**",
+    "monitoring/**",
+    "paperless/**",
+    "matrix/**"
   ],
   "timezone": "Europe/Paris",
   "schedule": [
@@ -139,6 +144,62 @@
         "lscr.io/linuxserver/jellyfin"
       ],
       "enabled": false
+    },
+    {
+      "description": "linuxserver.io tags: 12.4ubu2604-ls59 (jellyfin). The ubuNNNN base is a compatibility suffix, never an upgrade by itself.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "lscr.io/linuxserver/jellyfin"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)(\\.(?<patch>\\d+))?ubu(?<compatibility>\\d+)-ls(?<revision>\\d+)$"
+    },
+    {
+      "description": "Python helper image in monitoring: stay on 3.13.x.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "python"
+      ],
+      "allowedVersions": "<3.14"
+    },
+    {
+      "description": "Monitoring exporters and tools: patches and digests in one PR.",
+      "matchFileNames": [
+        "monitoring/**"
+      ],
+      "matchUpdateTypes": [
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "groupName": "monitoring (patches and digests)"
+    },
+    {
+      "description": "Apps with database migrations (Paperless, tuwunel, Mealie): back up first on minor and major updates.",
+      "matchPackageNames": [
+        "ghcr.io/paperless-ngx/paperless-ngx",
+        "ghcr.io/matrix-construct/tuwunel",
+        "ghcr.io/mealie-recipes/mealie"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "addLabels": [
+        "needs-backup"
+      ]
+    },
+    {
+      "description": "Traefik fronts every service: own PR, read the changelog before merging.",
+      "matchPackageNames": [
+        "traefik"
+      ],
+      "addLabels": [
+        "proxy"
+      ]
     }
   ]
 }
