@@ -85,6 +85,7 @@ Other clients on the IoT network without a reservation (DHCP): Dreame vacuum `00
 | `.29` | 129 | `valkey` | shared Valkey (native Debian package), broker for Paperless. `valkey.kornoglab.fr` points here directly (UniFi A record, created 2026-12-18), port 6379, no TLS. See [paperless.md](paperless.md) | running |
 | `.31` | 131 | `matrix` | Tuwunel + Element Web (Docker). `chat.kornoglab.fr` (Element UI and API) and `element.kornoglab.fr` (redirect to chat) go through Traefik (UniFi A records to `.21`). See [matrix.md](matrix.md) | planned, not created |
 | `.32` | 132 | `mealie` | Mealie recipe manager (one container, Docker), database on `db`. `recipes.kornoglab.fr` goes through Traefik (UniFi A record to `.21`), LAN and VPN only. Checked free in UniFi (no client, no reservation) and by ping on 2026-12-22. See [mealie.md](mealie.md) | planned, not created |
+| `.34` | 134 | `knit` | Knitting Library (`knitting-library.kornoglab.fr`) and Yarnl (`yarnl.kornoglab.fr`), two Docker stacks under evaluation, LAN and VPN only through Traefik (UniFi A records to `.21`). Yarnl's database is on `db`. `.33` is pachimari, so `.34` was used; checked free in UniFi (no client, no reservation) and by ping on 2026-12-24. See [knitting-eval.md](knitting-eval.md) | running |
 
 Guests have no switch port of their own: they are bridged behind orisa's bond (rack ports 7+8), so UniFi shows one of their MACs on those ports.
 

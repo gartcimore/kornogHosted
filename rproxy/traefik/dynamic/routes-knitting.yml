@@ -1,0 +1,28 @@
+# Knitting Library and Yarnl on the knit guest (CT 134, 192.168.0.34), under evaluation
+# (docs/knitting-eval.md). LAN only: lan-vpn (LAN plus the WireGuard subnet), defined in
+# routes-matrix.yml. Both have their own login, no forward-auth.
+# The file provider does not expand variables, so the domain is written out.
+# After editing, `ansible-playbook site.yml --limit rproxy --tags stacks` deploys it.
+http:
+  routers:
+    knitting-library:
+      rule: Host(`knitting-library.kornoglab.fr`)
+      entryPoints: [websecure]
+      tls: {}
+      middlewares: [lan-vpn]
+      service: knitting-library
+    yarnl:
+      rule: Host(`yarnl.kornoglab.fr`)
+      entryPoints: [websecure]
+      tls: {}
+      middlewares: [lan-vpn]
+      service: yarnl
+  services:
+    knitting-library:
+      loadBalancer:
+        servers:
+          - url: http://192.168.0.34:8080
+    yarnl:
+      loadBalancer:
+        servers:
+          - url: http://192.168.0.34:3000

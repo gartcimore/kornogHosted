@@ -1,0 +1,38 @@
+---
+# Guest definition, read by the lxc_guest role on orisa. It is applied only
+# when the guest is created. Changing it later does not modify a running guest.
+# Knitting apps under evaluation (Knitting Library and Yarnl), LAN and VPN only. Runbook: docs/knitting-eval.md
+lxc:
+  vmid: 134
+  ip: 192.168.0.34
+  cores: 1
+  memory: 1536
+  swap: 256
+  disk_gb: 10
+  # After rproxy and db (1).
+  startup_order: 3
+
+ansible_host: "{{ lxc.ip }}"
+
+# Tag the Docker logs with the container name (read by the alloy stack below).
+docker_host_log_tag: true
+
+# yarnl/.env and knitting-library/admin-password are encrypted with git-secret: reveal them
+# before the playbook, see the make-secrets.sh scripts.
+compose_stacks:
+  - name: knitting-library
+    systemd_unit: knitting-library
+    files:
+      - { src: "{{ playbook_dir }}/../knitting-library/docker-compose.yml", dest: docker-compose.yml }
+      - { src: "{{ playbook_dir }}/../knitting-library/admin-password", dest: admin-password, mode: "0400" }
+  - name: yarnl
+    systemd_unit: yarnl
+    files:
+      - { src: "{{ playbook_dir }}/../yarnl/docker-compose.yml", dest: docker-compose.yml }
+      - { src: "{{ playbook_dir }}/../yarnl/.env", dest: .env, mode: "0600" }
+  # Log agent, same stack as on the other Docker guests.
+  - name: alloy
+    systemd_unit: alloy
+    files:
+      - { src: "{{ playbook_dir }}/../alloy/docker-compose.yml", dest: docker-compose.yml }
+      - { src: "{{ playbook_dir }}/../alloy/config.alloy", dest: config.alloy }
