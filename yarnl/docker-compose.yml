@@ -1,0 +1,36 @@
+# Yarnl on the `knit` guest (CT 134, 192.168.0.34), deployed to /opt/yarnl.
+# LAN and VPN only (Traefik route with lan-vpn). Evaluation next to Knitting Library: docs/knitting-eval.md
+#
+# One container. The database is the `db` guest (PostgreSQL over TLS). The password and the
+# admin password are in .env (git-secret, see yarnl/make-secrets.sh).
+services:
+  yarnl:
+    image: titandrive/yarnl:0.11.6@sha256:884ed90b3458cd9ff117296f95a6f749ec3697fd490cfce98224324516f7e505
+    container_name: yarnl
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file: .env                  # POSTGRES_PASSWORD, ADMIN_PASSWORD
+    environment:
+      TZ: Europe/Paris
+      POSTGRES_HOST: db.kornoglab.fr
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: yarnl
+      POSTGRES_USER: yarnl
+      # node-postgres reads PGSSLMODE when the app sets no ssl option (db.js sets none).
+      # verify-full: certificate chain and name checked against Node's bundled CAs; the db guest
+      # uses the Let's Encrypt wildcard certificate.
+      PGSSLMODE: verify-full
+      ADMIN_USERNAME: admin
+    volumes:
+      # Uploaded patterns, per user.
+      - users:/app/users
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  users:

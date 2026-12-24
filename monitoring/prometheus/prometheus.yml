@@ -32,6 +32,7 @@ scrape_configs:
       - { targets: ["192.168.0.27:9100"], labels: { host: monitoring } }
       - { targets: ["192.168.0.28:9100"], labels: { host: paperless } }
       - { targets: ["192.168.0.32:9100"], labels: { host: mealie } }
+      - { targets: ["192.168.0.34:9100"], labels: { host: knit } }
       - { targets: ["192.168.0.29:9100"], labels: { host: valkey } }
       - { targets: ["192.168.0.31:9100"], labels: { host: matrix } }
     relabel_configs:
@@ -67,6 +68,7 @@ scrape_configs:
           - https://ha.kornoglab.fr
           - https://homarr.kornoglab.fr
           - https://jellyfin.kornoglab.fr
+          - https://knitting-library.kornoglab.fr
           - https://lidarr.kornoglab.fr
           - https://paperless.kornoglab.fr
           - https://prowlarr.kornoglab.fr
@@ -75,6 +77,7 @@ scrape_configs:
           - https://recipes.kornoglab.fr
           - https://seerr.kornoglab.fr
           - https://sonarr.kornoglab.fr
+          - https://yarnl.kornoglab.fr
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

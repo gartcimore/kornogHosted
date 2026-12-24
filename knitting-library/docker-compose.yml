@@ -1,0 +1,36 @@
+# Knitting Library on the `knit` guest (CT 134, 192.168.0.34), deployed to /opt/knitting-library.
+# LAN and VPN only (Traefik route with lan-vpn). Evaluation next to Yarnl: docs/knitting-eval.md
+#
+# One container, SQLite in /data. Mail, OIDC and AI are left off.
+services:
+  knitting-library:
+    image: zeetlex/knitting-library:1.1.0@sha256:2a1c476454471f911faea974c664c17b4b905ac6a034472226290618eef12e01
+    container_name: knitting-library
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      # Traefik on the rproxy guest: trust its X-Forwarded-* headers, nobody else's.
+      TRUSTED_PROXIES: 192.168.0.21
+      ALLOWED_ORIGINS: https://knitting-library.kornoglab.fr
+      # First admin, created only while the database is empty. The password is read from a file
+      # (git-secret, see knitting-library/make-secrets.sh). The entrypoint reads it as root, so
+      # the file stays root:root 0400.
+      KNITTING_ADMIN_USERNAME: admin
+      KNITTING_ADMIN_PASSWORD_FILE: /run/secrets/admin_password
+    volumes:
+      - data:/data
+      - logs:/logs
+      - ./admin-password:/run/secrets/admin_password:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  data:
+  logs:

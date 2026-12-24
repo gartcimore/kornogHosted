@@ -12,6 +12,8 @@
     "alloy/**",
     "doco-cd/**",
     "mealie/**",
+    "knitting-library/**",
+    "yarnl/**",
     "rproxy/**",
     "jellyfin/**",
     "monitoring/**",
@@ -183,7 +185,9 @@
       "matchPackageNames": [
         "ghcr.io/paperless-ngx/paperless-ngx",
         "ghcr.io/matrix-construct/tuwunel",
-        "ghcr.io/mealie-recipes/mealie"
+        "ghcr.io/mealie-recipes/mealie",
+        "zeetlex/knitting-library",
+        "titandrive/yarnl"
       ],
       "matchUpdateTypes": [
         "minor",

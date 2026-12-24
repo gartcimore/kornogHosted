@@ -30,3 +30,7 @@ matrix/.env
 
 # Plaintext Mealie database URL (mealie/make-secrets.sh); commit mealie/.env.secret only.
 mealie/.env
+
+# Plaintext Yarnl and Knitting Library secrets (*/make-secrets.sh); commit the .secret files only.
+yarnl/.env
+knitting-library/admin-password
