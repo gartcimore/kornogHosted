@@ -60,6 +60,36 @@
   when: lxc_guest_status.rc != 0
   changed_when: true
 
+# A guest that already exists: add the options its definition has and its config lacks
+# (never change an existing one), then reboot it so a new device appears.
+- name: "Read the config of existing {{ lxc_guest_name }}"
+  ansible.builtin.command: pct config {{ lxc_guest_def.vmid | quote }}
+  register: lxc_guest_config
+  when: lxc_guest_status.rc == 0
+  changed_when: false
+  check_mode: false
+
+- name: "Add missing pct options to existing {{ lxc_guest_name }}"
+  ansible.builtin.command:
+    argv:
+      - pct
+      - set
+      - "{{ lxc_guest_def.vmid }}"
+      - "--{{ item.key }}"
+      - "{{ item.value }}"
+  loop: "{{ (lxc_guest_def.pct_options | default({})) | dict2items }}"
+  register: lxc_guest_added
+  when: lxc_guest_status.rc == 0 and (item.key ~ ':') not in (lxc_guest_config.stdout_lines | map('regex_replace', '^([^:]+:).*$', '\\1') | list)
+  changed_when: true
+
+- name: "Reboot existing {{ lxc_guest_name }} to pick up the new options"
+  ansible.builtin.command: pct reboot {{ lxc_guest_def.vmid | quote }}
+  when:
+    - lxc_guest_status.rc == 0
+    - "'running' in lxc_guest_status.stdout"
+    - lxc_guest_added.changed | default(false)
+  changed_when: true
+
 - name: "Add raw LXC settings to {{ lxc_guest_name }}"
   ansible.builtin.lineinfile:
     path: "/etc/pve/lxc/{{ lxc_guest_def.vmid }}.conf"

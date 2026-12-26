@@ -1,0 +1,132 @@
+---
+# Tailscale node for sharing one service with people outside the LAN (docs/tailscale-jellyfin.md).
+# No auth key is stored anywhere: the first login is interactive. No subnet routes, no exit
+# node, no Tailscale SSH, no Funnel.
+- name: Tailscale signing key
+  ansible.builtin.get_url:
+    url: "https://pkgs.tailscale.com/stable/debian/{{ tailscale_apt_codename }}.noarmor.gpg"
+    dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Tailscale apt repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/tailscale.list
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian {{ tailscale_apt_codename }} main
+
+- name: Tailscale package
+  ansible.builtin.apt:
+    name: tailscale
+    state: present
+    update_cache: true
+
+- name: Tailscale daemon is enabled and running
+  ansible.builtin.service:
+    name: tailscaled
+    state: started
+    enabled: true
+
+- name: Read the login state
+  ansible.builtin.command: tailscale status --json
+  register: tailscale_state
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Log in (first run only, interactive)
+  when: (tailscale_state.stdout | from_json).BackendState | default('') != 'Running'
+  block:
+    - name: Ask Tailscale for a login URL
+      ansible.builtin.command:
+        argv: "{{ ['tailscale', 'up'] + tailscale_up_args + ['--timeout=15s'] }}"
+      register: tailscale_login
+      changed_when: false
+      failed_when: false
+
+    - name: Wait for the owner to approve the node
+      ansible.builtin.pause:
+        prompt: |
+          Open the login URL below, sign in and approve the node, then press Enter:
+          {{ tailscale_login.stdout }}
+          {{ tailscale_login.stderr }}
+
+    - name: Finish the login with the same settings
+      ansible.builtin.command:
+        argv: "{{ ['tailscale', 'up'] + tailscale_up_args + ['--timeout=120s'] }}"
+      changed_when: true
+
+- name: Read the serve configuration
+  ansible.builtin.command: tailscale serve status --json
+  register: tailscale_serve
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# Needs "HTTPS Certificates" enabled in the tailnet's DNS settings (an admin console click).
+# Without it the command prints a link to enable it, and times out here.
+- name: Publish the service on the tailnet over HTTPS
+  ansible.builtin.command:
+    argv:
+      - timeout
+      - "90"
+      - tailscale
+      - serve
+      - --bg
+      - "--https={{ tailscale_serve_port }}"
+      - "{{ tailscale_serve_target }}"
+  register: tailscale_serve_set
+  when: >-
+    ((tailscale_serve.stdout | from_json).Web | default({}) | dict2items
+    | selectattr('value.Handlers', 'defined')
+    | map(attribute='value.Handlers') | map('dict2items') | flatten
+    | selectattr('value.Proxy', 'defined') | map(attribute='value.Proxy') | list)
+    is not contains(tailscale_serve_target)
+  changed_when: tailscale_serve_set.rc == 0
+  failed_when: false
+
+- name: Tell the owner when serve could not be set
+  ansible.builtin.debug:
+    msg: >-
+      tailscale serve failed (rc {{ tailscale_serve_set.rc }}). Enable HTTPS certificates in the
+      admin console (DNS page), then run the play again.
+      {{ tailscale_serve_set.stdout }} {{ tailscale_serve_set.stderr }}
+  when: tailscale_serve_set is not skipped and tailscale_serve_set.rc != 0
+
+- name: Tailscale IPv4 address
+  ansible.builtin.command: tailscale ip -4
+  register: tailscale_ip
+  changed_when: false
+  check_mode: false
+
+- name: Read the tailnet name of the node
+  ansible.builtin.command: tailscale status --json
+  register: tailscale_status_after
+  changed_when: false
+  check_mode: false
+
+# The guest does not use tailnet DNS (--accept-dns=false), so resolve the node's name by hand.
+- name: Check HTTPS on the node's own name
+  ansible.builtin.command:
+    argv:
+      - curl
+      - --silent
+      - --output
+      - /dev/null
+      - --write-out
+      - "%{http_code}"
+      - --max-time
+      - "20"
+      - --resolve
+      - "{{ tailscale_fqdn }}:{{ tailscale_serve_port }}:{{ tailscale_ip.stdout }}"
+      - "https://{{ tailscale_fqdn }}:{{ tailscale_serve_port }}/web/"
+  vars:
+    tailscale_fqdn: "{{ (tailscale_status_after.stdout | from_json).Self.DNSName | regex_replace('\\.$', '') }}"
+  register: tailscale_check
+  changed_when: false
+  failed_when: tailscale_check.stdout != '200'
+  check_mode: false

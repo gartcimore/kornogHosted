@@ -161,6 +161,24 @@
           tags: [nodeexporter]
       tags: [nodeexporter]
 
+# Tailscale node for sharing Jellyfin outside the LAN. Needs /dev/net/tun in the guest
+# (host_vars/jellyfin.yml, applied by `--limit orisa,jellyfin --tags lxc`). Interactive on
+# the first run: it prints a login URL. See docs/tailscale-jellyfin.md.
+- name: Tailscale
+  hosts: tailscale
+  become: true
+  tasks:
+    - name: Wait for the guest to accept SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+      tags: [always]
+    - name: Tailscale node
+      ansible.builtin.include_role:
+        name: tailscale
+        apply:
+          tags: [tailscale]
+      tags: [tailscale]
+
 # Opt-in: never runs unless asked (`--tags imagemetrics`). Daily textfile metrics for
 # node_exporter: image age and "merged but not applied" per container. Read-only.
 # Alert rules: monitoring/grafana/provisioning/alerting/rules-arr-updates.yml.

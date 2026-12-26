@@ -99,8 +99,9 @@ git commit -m "re-encrypt secrets for new member"
 | [llm-setup.md](docs/llm-setup.md) | Local LLM on pachimari (`llm_stack`, `llm-switch on/off`) |
 | [orisa-proxmox-setup.md](docs/orisa-proxmox-setup.md) | Proxmox host setup guide |
 | [monitoring.md](docs/monitoring.md) | Monitoring stack |
-| [matrix.md](docs/matrix.md) | Matrix chat (Tuwunel + Element Web, LAN only): runbook, files written, not yet applied |
-| [mealie.md](docs/mealie.md) | Mealie recipe manager (LAN and VPN only): plan, owner steps, rollback, not yet applied |
+| [matrix.md](docs/matrix.md) | Matrix chat (Tuwunel + Element Web, LAN only): runbook, files written, applied 2026-12-25 |
+| [tailscale-jellyfin.md](docs/tailscale-jellyfin.md) | Jellyfin shared outside the LAN with Tailscale node sharing: owner steps, access policy, removal, applied 2026-12-25 |
+| [mealie.md](docs/mealie.md) | Mealie recipe manager (LAN and VPN only): plan, owner steps, rollback, applied 2026-12-25 |
 | [knitting-eval.md](docs/knitting-eval.md) | Knitting Library and Yarnl side by side: where, how to remove the loser |
 | [paperless.md](docs/paperless.md) | Paperless-ngx and Valkey runbook |
 | [traefik-dashboard.md](docs/traefik-dashboard.md) | Traefik dashboard behind basic auth |
