@@ -1,0 +1,21 @@
+# Open WebUI on pachimari (192.168.0.33:3000), live since 2026-12-26. LAN only: lan-vpn
+# (LAN plus the WireGuard subnet), defined in routes-matrix.yml, like for mealie.
+# (chat.kornoglab.fr is Matrix/Element, routes-matrix.yml: do not reuse it.)
+# Pachimari is a desktop that is often off or busy: Traefik answers 502/504
+# when nothing listens, which is expected. Traefik proxies WebSockets (chat
+# streaming) without extra settings.
+
+http:
+  routers:
+    llm:
+      rule: Host(`ai.kornoglab.fr`)
+      entryPoints: [websecure]
+      tls: {}
+      middlewares: [lan-vpn]
+      service: llm
+
+  services:
+    llm:
+      loadBalancer:
+        servers:
+          - url: http://192.168.0.33:3000
