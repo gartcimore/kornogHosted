@@ -132,7 +132,7 @@
     owner: root
     group: root
     mode: "0644"
-  when: (llm_stack_cdi_generated is changed) or (llm_stack_cdi_boot_refresh | bool)
+  when: ((llm_stack_cdi_generated | default({})) is changed) or (llm_stack_cdi_boot_refresh | bool)
   notify: Reload systemd
 
 - name: Make systemd see the new units before they are used
@@ -142,4 +142,4 @@
   ansible.builtin.systemd:
     name: llm-cdi-refresh.service
     enabled: true
-  when: (llm_stack_cdi_generated is changed) or (llm_stack_cdi_boot_refresh | bool)
+  when: ((llm_stack_cdi_generated | default({})) is changed) or (llm_stack_cdi_boot_refresh | bool)
