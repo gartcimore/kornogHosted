@@ -11,6 +11,6 @@ llm_stack_webui_bind: 192.168.0.33
 
 # Inkling-2-Mini is opt-in (llm_stack_download_inkling: true downloads it). Which build, and how many layers keep their experts in RAM
 # (24 = all; lower it to use the VRAM that is left, see the guide).
-# llm_stack_download_inkling: true
-# llm_stack_inkling_gguf: Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf   # recommended: RAM is tight
+llm_stack_download_inkling: true
+llm_stack_inkling_gguf: Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf   # RAM is tight (15 GB): smaller quant, owner 2026-12-26
 # llm_stack_inkling_n_cpu_moe: 24
