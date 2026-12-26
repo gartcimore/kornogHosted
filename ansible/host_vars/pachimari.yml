@@ -14,5 +14,5 @@ llm_stack_webui_bind: 192.168.0.33
 llm_stack_download_inkling: true
 llm_stack_inkling_gguf: Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf   # RAM is tight (15 GB): smaller quant, owner 2026-12-26
 llm_stack_inkling_n_cpu_moe: 18   # bench 12-26: 24 -> 5.5 tok/s 2.8 GB VRAM; 18 -> 5.8 tok/s 4.8 GB (6 GB card, ~1 GB left)
-# llama.cpp warns that CPU-held experts read through mmap are slow; load them into RAM instead.
-llm_stack_inkling_extra_args: "--load-mode none"
+# --load-mode none tried 12-26: same speed (5.6-5.9 tok/s), +4 GB RAM used. Left off.
+# Inkling is limited by RAM bandwidth here (~5.8 tok/s); more VRAM tuning gains little.
