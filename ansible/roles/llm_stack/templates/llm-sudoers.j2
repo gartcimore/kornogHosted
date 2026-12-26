@@ -1,0 +1,3 @@
+# {{ ansible_managed }}
+# {{ llm_stack_user }} may start and stop the LLM units through llm-switch, with exactly these arguments, nothing else.
+{{ llm_stack_user }} ALL=(root) NOPASSWD: /usr/local/bin/llm-switch on, /usr/local/bin/llm-switch on qwen, /usr/local/bin/llm-switch on inkling, /usr/local/bin/llm-switch off

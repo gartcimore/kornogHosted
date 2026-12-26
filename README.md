@@ -19,6 +19,7 @@ Infrastructure as code for the kornoglab homelab: Ansible that builds the Proxmo
 | [traefik-dashboard/](traefik-dashboard/), [nut/](nut/), [postfix/](postfix/) | Secrets for the Traefik dashboard login, UPS alerts and the mail relay |
 | [core-keeper/](core-keeper/), [it-tools/](it-tools/), [librespeed/](librespeed/), [speedtest-tracker/](speedtest-tracker/) | Small standalone stacks |
 | [dnsmasq/](dnsmasq/), [nginx-proxy/](nginx-proxy/), [infisical/](infisical/) | Not deployed or superseded, kept for reference |
+| [docs/llm-setup.md](docs/llm-setup.md) | Local LLM on pachimari (Qwen3 8B on Ollama behind Open WebUI, started on demand with `llm-switch`), Ansible role `llm_stack`, opt-in; `ai.kornoglab.fr` once the route is live |
 | [docs/](docs/) | Homelab description, runbooks and plans (index below) |
 
 ## Getting started
@@ -95,6 +96,7 @@ git commit -m "re-encrypt secrets for new member"
 |----------|-------|
 | [homelab.md](docs/homelab.md) | Machines, guests, DNS, NFS, Synology notes, Homarr MCP |
 | [ip-inventory.md](docs/ip-inventory.md) | LAN address inventory |
+| [llm-setup.md](docs/llm-setup.md) | Local LLM on pachimari (`llm_stack`, `llm-switch on/off`) |
 | [orisa-proxmox-setup.md](docs/orisa-proxmox-setup.md) | Proxmox host setup guide |
 | [monitoring.md](docs/monitoring.md) | Monitoring stack |
 | [matrix.md](docs/matrix.md) | Matrix chat (Tuwunel + Element Web, LAN only): runbook, files written, not yet applied |

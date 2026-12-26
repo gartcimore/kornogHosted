@@ -1,0 +1,23 @@
+# {{ ansible_managed }}
+# Backend "inkling": llama.cpp server with the Inkling-2-Mini GGUF. Never started at boot.
+# Tuning: --n-cpu-moe = layers whose experts stay in RAM (llm_stack_inkling_n_cpu_moe).
+[Unit]
+Description=llama.cpp server (LLM backend inkling)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=llama
+Image={{ llm_stack_llama_image }}
+Network=llm.network
+PublishPort=127.0.0.1:8080:8080
+Volume={{ llm_stack_data_dir }}/models:/models:ro,z
+AddDevice=nvidia.com/gpu=all
+{% if llm_stack_gpu_label_disable | bool %}
+SecurityLabelDisable=true
+{% endif %}
+Exec=-m /models/{{ llm_stack_inkling_gguf }} --host 0.0.0.0 --port 8080 -ngl 99 --n-cpu-moe {{ llm_stack_inkling_n_cpu_moe }} -c {{ llm_stack_context }} --jinja --reasoning-effort {{ llm_stack_inkling_reasoning_effort }}
+
+[Service]
+Restart=no
+TimeoutStartSec=900

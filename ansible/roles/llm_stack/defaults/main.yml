@@ -1,0 +1,71 @@
+---
+# User who uses the box: owns the models directory, may run llm-switch (sudoers rule) and gets the
+# KDE launchers "AI chat: start" and "AI chat: stop".
+llm_stack_user: "{{ ansible_user | default(lookup('env', 'USER')) }}"
+
+llm_stack_dir: /opt/llm            # secrets
+llm_stack_data_dir: /srv/llm       # models, Ollama store, Open WebUI data (plan for 20 GB+)
+
+# Containers run as rootful Podman, described as Quadlet units in /etc/containers/systemd.
+# Prerequisites that are only CHECKED, never installed: the NVIDIA driver, Podman with Quadlet,
+# and the NVIDIA container toolkit (nvidia-ctk). The role generates the CDI spec if it is missing.
+llm_stack_gpu_label_disable: true  # SecurityLabelDisable=true on the GPU containers (SELinux vs /dev/nvidia*)
+llm_stack_cdi_boot_refresh: false  # force the boot-time CDI refresh unit even if the spec already existed
+
+# Images (fully qualified for Podman), pinned by tag and digest (checked 2026-12-26). Renovate
+# updates them through the customManagers entry in renovate.json, which reads the
+# `# renovate:` comment above each line: keep the comment and the `image:tag@sha256:...` form.
+# llama.cpp needs build >= b12611 (Inkling architecture).
+# renovate: datasource=docker depName=docker.io/ollama/ollama
+llm_stack_ollama_image: docker.io/ollama/ollama:0.40.26@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+# renovate: datasource=docker depName=ghcr.io/ggml-org/llama.cpp
+llm_stack_llama_image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13719@sha256:06dc57316cfadf981ea168cc95758600125ec78b33ee6fe7617889b843daf809
+# renovate: datasource=docker depName=ghcr.io/open-webui/open-webui
+llm_stack_webui_image: ghcr.io/open-webui/open-webui:v0.14.3@sha256:49abb55aed2a250949a39c37078a997b8ab3df6a4dee1affc3e52f706349d076
+
+# Open WebUI. Bind to the LAN address (e.g. 192.168.0.33) to keep it off other interfaces.
+llm_stack_webui_bind: 0.0.0.0
+llm_stack_webui_port: 3000
+# Address people use (Traefik route in rproxy/traefik/pending, DNS record ai.kornoglab.fr). Only shown
+# by llm-switch and in the notifications. The direct address is what llm-switch probes for readiness.
+llm_stack_url: https://ai.kornoglab.fr
+llm_stack_url_direct: "http://{{ '127.0.0.1' if llm_stack_webui_bind == '0.0.0.0' else llm_stack_webui_bind }}:{{ llm_stack_webui_port }}"
+
+llm_stack_context: 8192            # same context on both backends
+
+# Backend "qwen" (Ollama)
+llm_stack_qwen_model: qwen3:8b
+llm_stack_pull_qwen: true
+
+# Backend "inkling" (llama.cpp), opt-in. The default IQ3_S file is 11 GB, mostly held in RAM, and
+# pachimari has 15 GB of RAM with about 8 GB free under the desktop: too tight. If you try it, use
+# Q2_K_XL (llm_stack_inkling_gguf below), close the browser and games, and watch `free -h`.
+llm_stack_inkling_repo: ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
+llm_stack_inkling_gguf: Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf   # or ...-Q2_K_XL.gguf / ...-IQ2_S.gguf
+llm_stack_inkling_n_cpu_moe: 24    # layers whose experts stay in RAM (24 = all). Lower to use spare VRAM.
+llm_stack_inkling_reasoning_effort: medium
+llm_stack_download_inkling: false  # true downloads the GGUF (~11 GB for IQ3_S). llm-switch on inkling needs it.
+llm_stack_pull_images: true        # pre-pull the three images (several GB) so the first start is quick
+
+# The sudoers rule that lets llm-switch start and stop the units without a password
+llm_stack_sudoers: true
+# KDE launchers "AI chat: start" / "AI chat: stop" go to ~/.local/share/applications; true also
+# copies them to ~/Desktop (the directory must exist).
+llm_stack_desktop_copies: false
+
+# Derived (rarely changed)
+llm_stack_inkling_path: "{{ llm_stack_data_dir }}/models/{{ llm_stack_inkling_gguf }}"
+llm_stack_inkling_url: "https://huggingface.co/{{ llm_stack_inkling_repo }}/resolve/main/{{ llm_stack_inkling_gguf }}"
+llm_stack_home: "{{ getent_passwd[llm_stack_user][4] }}"
+llm_stack_launchers:
+  - file: ai-chat-start.desktop
+    name: "AI chat: start"
+    comment: Start Open WebUI and the Qwen backend on this PC
+    args: "on"
+    icon: media-playback-start
+  - file: ai-chat-stop.desktop
+    name: "AI chat: stop"
+    comment: Stop the AI chat and free the GPU and RAM
+    args: "off"
+    icon: media-playback-stop
+llm_stack_quadlet_dir: /etc/containers/systemd
