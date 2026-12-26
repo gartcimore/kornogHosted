@@ -94,17 +94,15 @@ To keep it enabled in later Ansible runs, nothing else is needed: a run without 
 
 ## 5. Cutover of the web address
 
-[OWNER] The frontend name `z2m.kornoglab.fr` still points to Ymir (`.54`, nginx-proxy). Move it to Traefik:
+Status 2026-12-26: `z2m.kornoglab.fr` is already served by Traefik (`rproxy/traefik/dynamic/routes-z2m.yml`, LAN only) and the UniFi A record points to `192.168.0.21`, but the route's backend is still Ymir (`http://192.168.0.54:8099`). This was done because the Let's Encrypt certificate served by Ymir's nginx-proxy on `:8553` was not reloaded after renewal and expired. The Home Assistant `dashboard-z2m` iframe uses `https://z2m.kornoglab.fr` (no port). At the cutover only the backend changes:
 
 ```bash
-git mv rproxy/traefik/pending/routes-z2m.yml rproxy/traefik/dynamic/
+# in rproxy/traefik/dynamic/routes-z2m.yml: url: http://192.168.0.54:8099 -> http://192.168.0.24:8099
 git commit -m "rproxy: route z2m.kornoglab.fr to the zigbee guest"
 cd ansible && ansible-playbook site.yml --limit orisa,rproxy --tags stacks --check --diff -K
 ansible-playbook site.yml --limit orisa,rproxy --tags stacks -K
 ```
-Traefik reads the file provider directory live. Then in UniFi (Local DNS records) change the A record `z2m` from `192.168.0.54` to `192.168.0.21`. Check `https://z2m.kornoglab.fr` (valid certificate, live log in the frontend works over WebSocket).
-
-The route stays out of `dynamic/` until this step, so Traefik never serves a z2m that is not running yet.
+Traefik reads the file provider directory live. No DNS change is needed (already `192.168.0.21`). Check `https://z2m.kornoglab.fr` (valid certificate, live log in the frontend works over WebSocket).
 
 ## 6. Documentation after the cutover
 
@@ -124,7 +122,7 @@ Valid until step 7 is done.
 
 1. [OWNER] Stop the guest: `ssh gart@192.168.0.24 'sudo systemctl disable --now zigbee2mqtt'`. Confirm: `docker ps` there is empty.
 2. [OWNER] Start the Ymir container: `ssh gart@192.168.0.54 'cd <YMIR_STACK_DIR> && sudo /usr/local/bin/docker compose start zigbee2mqtt'`.
-3. [OWNER] UniFi: point `z2m` back to `192.168.0.54`. If the route was moved: `git revert` the route commit (or `git mv` the file back to `pending/`) and re-run the `rproxy` stacks apply.
+3. [OWNER] Set the backend in `rproxy/traefik/dynamic/routes-z2m.yml` back to `http://192.168.0.54:8099` (`git revert` the cutover commit) and re-run the `rproxy` stacks apply. The UniFi record stays on `192.168.0.21`.
 4. Devices paired or renamed while the guest was running exist only on the guest. Copy `database.db` and `configuration.yaml` back first if that matters. If the network was not changed, Ymir's old data is still valid.
 5. To remove the guest completely: `pct stop 124 && pct destroy 124` on orisa [OWNER], and remove `zigbee` from `inventory/hosts.yml`.
 

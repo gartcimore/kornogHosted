@@ -1,0 +1,21 @@
+# Zigbee2MQTT frontend. LAN only (lan-vpn is defined in routes-matrix.yml).
+# LIVE since 2026-12-26 with the backend still on Ymir (Synology). At the
+# migration cutover (docs/zigbee2mqtt-migration.md) only the backend URL changes
+# to http://192.168.0.24:8099, then redeploy:
+#   ansible-playbook site.yml --limit rproxy --tags stacks -K
+# Traefik proxies WebSockets (frontend live view) without extra settings.
+
+http:
+  routers:
+    z2m:
+      rule: Host(`z2m.kornoglab.fr`)
+      entryPoints: [websecure]
+      tls: {}
+      middlewares: [lan-vpn]
+      service: z2m
+
+  services:
+    z2m:
+      loadBalancer:
+        servers:
+          - url: http://192.168.0.54:8099

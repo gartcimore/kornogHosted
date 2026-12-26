@@ -737,7 +737,7 @@ Zigbee2MQTT moves off Ymir (Synology) into its own LXC guest: VMID 124, `192.168
 - **Secrets:** the MQTT login and the Zigbee network identity (`network_key`, `pan_id`, `ext_pan_id`) are in `zigbee2mqtt/secret.yaml` (git-secret, only `secret.yaml.secret` is committed). Zigbee2MQTT reads them through `!secret` in `configuration.yaml`. The key must be the one of the existing network, or every device has to be re-paired.
 - **configuration.yaml** is not managed after the first install: Zigbee2MQTT rewrites it (friendly names, groups). A base file is installed only when none exists. The live file is saved by the nightly vzdump (`--all` includes the new guest).
 - **MQTT:** broker is Mosquitto on Home Assistant (`192.168.0.30:1883`). It needs a user for Zigbee2MQTT with read/write on `zigbee2mqtt/#` and `homeassistant/#`; Mosquitto must listen on the LAN. Home Assistant's MQTT integration needs no change while the broker, the `base_topic` and the discovery prefix stay the same.
-- **Route:** `rproxy/traefik/pending/routes-z2m.yml` is not loaded until the cutover moves it to `dynamic/`. After the cutover, `nginx-proxy` serves nothing else and is unused (its files stay in the repo).
+- **Route:** `rproxy/traefik/dynamic/routes-z2m.yml` is live (since 2026-12-26) with the backend still on Ymir (`192.168.0.54:8099`); the cutover only changes the backend URL to the guest. After the cutover, `nginx-proxy` serves nothing else and is unused (its files stay in the repo).
 - **Only one instance** may talk to the coordinator at a time. The role is applied with `-e compose_stack_autostart=false` first.
 
 Steps, rollback and checks: [zigbee2mqtt-migration.md](zigbee2mqtt-migration.md).
