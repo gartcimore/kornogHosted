@@ -138,6 +138,14 @@
 - name: Make systemd see the new units before they are used
   ansible.builtin.meta: flush_handlers
 
+# Always reload, not only on change: a run that wrote a unit file and then
+# failed loses its handler, and the next run (no change) would keep the stale
+# generated unit (seen 12-26: llama.container said n_cpu_moe 18, systemd ran 24).
+- name: Reload systemd so the generated units match the quadlet files
+  ansible.builtin.systemd:
+    daemon_reload: true
+  changed_when: false
+
 - name: Boot-time CDI refresh enabled
   ansible.builtin.systemd:
     name: llm-cdi-refresh.service
