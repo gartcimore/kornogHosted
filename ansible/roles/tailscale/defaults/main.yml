@@ -1,0 +1,12 @@
+---
+tailscale_hostname: "{{ inventory_hostname }}"
+# Local service published on the tailnet over HTTPS (port 443). Never funnel.
+tailscale_serve_target: http://127.0.0.1:8096
+tailscale_serve_port: 443
+tailscale_apt_codename: "{{ ansible_facts['distribution_release'] }}"
+# No subnet routes, no exit node, no Tailscale SSH, no tailnet DNS on the guest.
+tailscale_up_args:
+  - "--hostname={{ tailscale_hostname }}"
+  - --ssh=false
+  - --accept-dns=false
+  - --accept-routes=false

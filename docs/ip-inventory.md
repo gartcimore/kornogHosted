@@ -75,7 +75,7 @@ Other clients on the IoT network without a reservation (DHCP): Dreame vacuum `00
 | IP | VMID | Guest | Role | State |
 |---|---|---|---|---|
 | `.21` | 121 | `rproxy` | Traefik, all `*.kornoglab.fr` A records point here | running |
-| `.22` | 122 | `jellyfin` | Jellyfin with iGPU | running |
+| `.22` | 122 | `jellyfin` | Jellyfin with iGPU. Also a Tailscale node (shared with invited people, no open port): [tailscale-jellyfin.md](tailscale-jellyfin.md) | running; Tailscale applied 2026-12-25 |
 | `.23` | 123 | `arr` | *arr apps, qBittorrent + gluetun, Seerr, Homarr, Calibre-web | running |
 | `.24` | 124 | `zigbee` | Zigbee2MQTT only (coordinator SLZB-MR3 `.10:6638` over TCP, broker on Home Assistant `.30`). Runbook: [zigbee2mqtt-migration.md](zigbee2mqtt-migration.md) | defined in Ansible, not created until the migration |
 | `.25` | 125 | `auth` | Authelia, see [auth-and-hardening-plan.md](auth-and-hardening-plan.md) and [auth-monitoring-paperless-plan.md](auth-monitoring-paperless-plan.md) | planned, not created |
