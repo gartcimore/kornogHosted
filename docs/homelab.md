@@ -88,6 +88,7 @@ moving DNS with `curl --resolve <name>:443:192.168.0.21 https://<name>/`.
 | `paperless` | `192.168.0.21` | `paperless` guest `192.168.0.28` (`rproxy/traefik/dynamic/routes-paperless.yml`) |
 | `chat` | `192.168.0.21` | `matrix` guest `192.168.0.31`: Element Web UI (`:8009`) and the Matrix API (`:8008`, paths `/_matrix`, `/_tuwunel`, `/.well-known/matrix`), `rproxy/traefik/dynamic/routes-matrix.yml`, LAN and WireGuard only. See [matrix.md](matrix.md) |
 | `element` | `192.168.0.21` | permanent redirect (301) to `https://chat.kornoglab.fr/`, same route file |
+| `ai` | `192.168.0.21` | Open WebUI on `pachimari` `192.168.0.33:3000` (often off, 502/504 then), `rproxy/traefik/dynamic/routes-pachimari.yml`, LAN and WireGuard only. See [llm-setup.md](llm-setup.md) |
 | `traefik` | `192.168.0.21` | the Traefik dashboard on `rproxy` itself, LAN only + basic auth, see [traefik-dashboard.md](traefik-dashboard.md) |
 | `heimdall` | `192.168.0.20` | the Raspberry Pi itself (no longer runs the stack or a dashboard) |
 | `orisa` | `192.168.0.12` | the Proxmox host |

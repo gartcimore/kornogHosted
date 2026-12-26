@@ -180,20 +180,13 @@ boot. If containers fail to start after an update: `sudo nvidia-ctk cdi generate
 
 ## 9. Cutover: the LAN service
 
-The route is prepared but not live (`rproxy/traefik/pending/routes-pachimari.yml`, same convention as
-`routes-z2m.yml`). It serves `ai.kornoglab.fr` behind the `lan-vpn` middleware (LAN and WireGuard only, defined in
-`routes-matrix.yml`, as `routes-mealie.yml` uses it). Start the chat first (`llm-switch on`). Once Open WebUI answers on `http://192.168.0.33:3000` **from another machine of the LAN**
-(`curl -sI http://192.168.0.33:3000` from rproxy or your laptop: if it hangs, the Bazzite firewall is in the way,
-check `sudo firewall-cmd --list-all`):
-
-```bash
-git mv rproxy/traefik/pending/routes-pachimari.yml rproxy/traefik/dynamic/
-cd ansible && ansible-playbook site.yml --limit rproxy --tags stacks -K
-```
-
-Then add the UniFi Local DNS A record `ai.kornoglab.fr` -> `192.168.0.21`, and test:
-`curl --resolve ai.kornoglab.fr:443:192.168.0.21 https://ai.kornoglab.fr/`. Add the record to the "Current
-records" table of `docs/homelab.md`. Rollback: `git mv` the file back to `pending/`, re-apply, delete the DNS record.
+Done 2026-12-26. The route `rproxy/traefik/dynamic/routes-pachimari.yml` serves `ai.kornoglab.fr` behind the
+`lan-vpn` middleware (LAN and WireGuard only, defined in `routes-matrix.yml`, as `routes-mealie.yml` uses it), and
+the UniFi Local DNS A record `ai.kornoglab.fr` -> `192.168.0.21` exists. Open WebUI must be running
+(`llm-switch on`), otherwise Traefik answers 502/504. Test:
+`curl --resolve ai.kornoglab.fr:443:192.168.0.21 https://ai.kornoglab.fr/`. No blackbox probe: pachimari is off by
+design, it would alert. Rollback: `git mv` the file back to `rproxy/traefik/pending/`, run
+`cd ansible && ansible-playbook site.yml --limit rproxy --tags stacks -K`, delete the DNS record.
 
 Port 3000 is published on the LAN address only. Access control is Open WebUI's own accounts (sign-ups off);
 Authelia can become a Traefik middleware once it exists.

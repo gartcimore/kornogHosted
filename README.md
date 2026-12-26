@@ -19,7 +19,7 @@ Infrastructure as code for the kornoglab homelab: Ansible that builds the Proxmo
 | [traefik-dashboard/](traefik-dashboard/), [nut/](nut/), [postfix/](postfix/) | Secrets for the Traefik dashboard login, UPS alerts and the mail relay |
 | [core-keeper/](core-keeper/), [it-tools/](it-tools/), [librespeed/](librespeed/), [speedtest-tracker/](speedtest-tracker/) | Small standalone stacks |
 | [dnsmasq/](dnsmasq/), [nginx-proxy/](nginx-proxy/), [infisical/](infisical/) | Not deployed or superseded, kept for reference |
-| [docs/llm-setup.md](docs/llm-setup.md) | Local LLM on pachimari (Qwen3 8B on Ollama behind Open WebUI, started on demand with `llm-switch`), Ansible role `llm_stack`, opt-in; `ai.kornoglab.fr` once the route is live |
+| [docs/llm-setup.md](docs/llm-setup.md) | Local LLM on pachimari (Qwen3 8B on Ollama behind Open WebUI, started on demand with `llm-switch`), Ansible role `llm_stack`, opt-in; `ai.kornoglab.fr` (live) |
 | [docs/](docs/) | Homelab description, runbooks and plans (index below) |
 
 ## Getting started
