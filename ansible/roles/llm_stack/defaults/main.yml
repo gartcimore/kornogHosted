@@ -44,6 +44,7 @@ llm_stack_inkling_repo: ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
 llm_stack_inkling_gguf: Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf   # or ...-Q2_K_XL.gguf / ...-IQ2_S.gguf
 llm_stack_inkling_n_cpu_moe: 24    # layers whose experts stay in RAM (24 = all). Lower to use spare VRAM.
 llm_stack_inkling_reasoning_effort: medium
+llm_stack_inkling_extra_args: ""  # appended to the llama-server command line, e.g. "--load-mode none"
 llm_stack_download_inkling: false  # true downloads the GGUF (~11 GB for IQ3_S). llm-switch on inkling needs it.
 llm_stack_pull_images: true        # pre-pull the three images (several GB) so the first start is quick
 

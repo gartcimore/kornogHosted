@@ -16,7 +16,7 @@ AddDevice=nvidia.com/gpu=all
 {% if llm_stack_gpu_label_disable | bool %}
 SecurityLabelDisable=true
 {% endif %}
-Exec=-m /models/{{ llm_stack_inkling_gguf }} --host 0.0.0.0 --port 8080 -ngl 99 --n-cpu-moe {{ llm_stack_inkling_n_cpu_moe }} -c {{ llm_stack_context }} --jinja --reasoning-effort {{ llm_stack_inkling_reasoning_effort }}
+Exec=-m /models/{{ llm_stack_inkling_gguf }} --host 0.0.0.0 --port 8080 -ngl 99 --n-cpu-moe {{ llm_stack_inkling_n_cpu_moe }} -c {{ llm_stack_context }} --jinja --reasoning-effort {{ llm_stack_inkling_reasoning_effort }}{{ (" " ~ llm_stack_inkling_extra_args) if llm_stack_inkling_extra_args else "" }}
 
 [Service]
 Restart=no
