@@ -26,7 +26,7 @@ and look in the UniFi client list. A device with a hand-set static IP does not a
 | `.15` | APsystems ECU (monitoring) | solar monitoring, Wi-Fi | UniFi fixed IP | same function as `.14` on its Wi-Fi interface | Wi-Fi |
 | `.20` | `heimdall` | Raspberry Pi | UniFi fixed IP | the parr stack and Traefik moved to orisa on 2026-11-17 (its `arr` service is disabled, containers removed, data kept as a rollback copy). `heimdall.kornoglab.fr` still points here. To retire after a few days | rack 9 |
 | `.30` | Home Assistant | HA | UniFi fixed IP | `:8123` | ? |
-| `.33` | `pachimari` | your desktop | UniFi fixed IP | | ? |
+| `.33` | `pachimari` | your desktop | UniFi fixed IP | Gaming PC (RTX 2060, 6 GB) and Ansible controller. Local LLM host: role `llm_stack`, [llm-setup.md](llm-setup.md) | ? |
 | `.40` | Philips SmartTV (living room) | TV | UniFi fixed IP | UniFi shows hostname `USWFlexMiniChas`, which is a wrong name set by the TV. It is plugged into port 2 of the USW Flex Mini "salon" | Flex Mini salon 2 |
 | `.44` | `drogo` | NAS | UniFi fixed IP | `drogo.kornoglab.fr` | rack 10 |
 | `.54` | `ymir` | Synology NAS | UniFi fixed IP | `ymir.kornoglab.fr`. NFS: `data`, `proxmox-backup` | rack 11+12 (LACP bond) |
@@ -75,7 +75,7 @@ Other clients on the IoT network without a reservation (DHCP): Dreame vacuum `00
 | IP | VMID | Guest | Role | State |
 |---|---|---|---|---|
 | `.21` | 121 | `rproxy` | Traefik, all `*.kornoglab.fr` A records point here | running |
-| `.22` | 122 | `jellyfin` | Jellyfin with iGPU | running |
+| `.22` | 122 | `jellyfin` | Jellyfin with iGPU. Also a Tailscale node (shared with invited people, no open port): [tailscale-jellyfin.md](tailscale-jellyfin.md) | running; Tailscale applied 2026-12-25 |
 | `.23` | 123 | `arr` | *arr apps, qBittorrent + gluetun, Seerr, Homarr, Calibre-web | running |
 | `.24` | 124 | `zigbee` | Zigbee2MQTT only (coordinator SLZB-MR3 `.10:6638` over TCP, broker on Home Assistant `.30`). Runbook: [zigbee2mqtt-migration.md](zigbee2mqtt-migration.md) | defined in Ansible, not created until the migration |
 | `.25` | 125 | `auth` | Authelia, see [auth-and-hardening-plan.md](auth-and-hardening-plan.md) and [auth-monitoring-paperless-plan.md](auth-monitoring-paperless-plan.md) | planned, not created |
@@ -84,6 +84,8 @@ Other clients on the IoT network without a reservation (DHCP): Dreame vacuum `00
 | `.28` | 128 | `paperless` | Paperless-ngx (one container). `paperless.kornoglab.fr` goes through Traefik (UniFi A record to `.21`, created 2026-12-18). See [paperless.md](paperless.md) | running |
 | `.29` | 129 | `valkey` | shared Valkey (native Debian package), broker for Paperless. `valkey.kornoglab.fr` points here directly (UniFi A record, created 2026-12-18), port 6379, no TLS. See [paperless.md](paperless.md) | running |
 | `.31` | 131 | `matrix` | Tuwunel + Element Web (Docker). `chat.kornoglab.fr` (Element UI and API) and `element.kornoglab.fr` (redirect to chat) go through Traefik (UniFi A records to `.21`). See [matrix.md](matrix.md) | planned, not created |
+| `.32` | 132 | `mealie` | Mealie recipe manager (one container, Docker), database on `db`. `recipes.kornoglab.fr` goes through Traefik (UniFi A record to `.21`), LAN and VPN only. Checked free in UniFi (no client, no reservation) and by ping on 2026-12-22. See [mealie.md](mealie.md) | planned, not created |
+| `.34` | 134 | `knit` | Knitting Library (`knitting-library.kornoglab.fr`) and Yarnl (`yarnl.kornoglab.fr`), two Docker stacks under evaluation, LAN and VPN only through Traefik (UniFi A records to `.21`). Yarnl's database is on `db`. `.33` is pachimari, so `.34` was used; checked free in UniFi (no client, no reservation) and by ping on 2026-12-24. See [knitting-eval.md](knitting-eval.md) | running |
 
 Guests have no switch port of their own: they are bridged behind orisa's bond (rack ports 7+8), so UniFi shows one of their MACs on those ports.
 
