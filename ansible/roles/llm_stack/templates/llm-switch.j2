@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Single entry point to start and stop the local AI chat (Open WebUI + one backend).
+#
+#   llm-switch on [qwen|inkling]   start Open WebUI and the backend (default qwen)
+#   llm-switch off                 stop everything, frees the GPU and the RAM
+#   llm-switch status
+#
+# Add --notify to get a desktop notification with the result and the URL (used by the
+# KDE launchers). Anything that can run a command as {{ llm_stack_user }} can call this
+# script: the KDE launchers, a keyboard shortcut, a Home Assistant button over SSH.
+# Starting and stopping the units needs root: the unprivileged part re-runs itself through
+# sudo, and the sudoers rule allows exactly `on`, `on qwen`, `on inkling` and `off`.
+set -euo pipefail
+
+SELF=/usr/local/bin/llm-switch
+URL='{{ llm_stack_url }}'
+DIRECT='{{ llm_stack_url_direct }}'
+INKLING_GGUF='{{ llm_stack_inkling_path }}'
+UNITS="ollama.service llama.service open-webui.service"
+
+usage() { sed -n '5,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+
+notify=0; args=()
+for a in "$@"; do
+  if [ "$a" = "--notify" ]; then notify=1; else args+=("$a"); fi
+done
+set -- "${args[@]+"${args[@]}"}"
+cmd="${1:-status}"; backend="${2:-qwen}"
+
+say() {            # print, and notify when asked
+  echo "$1"
+  if [ "$notify" = 1 ] && command -v notify-send >/dev/null; then
+    notify-send -a "AI chat" -i "${2:-dialog-information}" "AI chat" "$1" || true
+  fi
+}
+
+case "$cmd" in
+  on|off)
+    if [ "$(id -u)" -eq 0 ]; then
+      # Privileged part: only reached with the arguments the sudoers rule allows.
+      if [ "$cmd" = off ]; then
+        systemctl stop $UNITS
+        exit 0
+      fi
+      case "$backend" in
+        qwen)    want=ollama.service; other=llama.service ;;
+        inkling) want=llama.service;  other=ollama.service ;;
+        *)       exit 2 ;;
+      esac
+      if [ "$backend" = inkling ] && [ ! -f "$INKLING_GGUF" ]; then
+        echo "Inkling file missing: $INKLING_GGUF (see docs/llm-setup.md)" >&2
+        exit 3
+      fi
+      systemctl stop "$other"                    # free the VRAM first
+      systemctl start "$want" open-webui.service
+      exit 0
+    fi
+    if [ "$cmd" = on ]; then
+      case "$backend" in qwen|inkling) ;; *) usage ;; esac
+      [ "$#" -le 2 ] || usage
+      sudo_args=(on "$backend")
+    else
+      [ "$#" -le 1 ] || usage
+      sudo_args=(off)
+    fi
+    if ! out=$(sudo -n "$SELF" "${sudo_args[@]}" 2>&1); then
+      say "Failed: $(echo "$out" | tail -n 3 | tr '\n' ' ')" dialog-error >&2
+      exit 1
+    fi
+    if [ "$cmd" = off ]; then
+      say "AI chat stopped. GPU and RAM are free."
+      exit 0
+    fi
+    for _ in $(seq 60); do                       # Open WebUI can take a couple of minutes
+      curl -fs -m 2 -o /dev/null "$DIRECT" && break
+      sleep 2
+    done
+    if curl -fs -m 2 -o /dev/null "$DIRECT"; then
+      say "AI chat ready ($backend): $URL"
+    else
+      say "AI chat started ($backend) but not answering yet. Try $URL in a minute." dialog-warning
+    fi
+    ;;
+  status)
+    for u in $UNITS; do
+      printf '%-20s %s\n' "$u" "$(systemctl is-active "$u" 2>/dev/null || true)"
+    done
+    if command -v nvidia-smi >/dev/null; then
+      nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader || true
+    fi
+    echo "url: $URL"
+    ;;
+  *)
+    usage
+    ;;
+esac

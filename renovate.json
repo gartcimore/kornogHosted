@@ -5,7 +5,8 @@
     "docker:pinDigests"
   ],
   "enabledManagers": [
-    "docker-compose"
+    "docker-compose",
+    "custom.regex"
   ],
   "includePaths": [
     "arr/**",
@@ -18,7 +19,8 @@
     "jellyfin/**",
     "monitoring/**",
     "paperless/**",
-    "matrix/**"
+    "matrix/**",
+    "ansible/roles/llm_stack/**"
   ],
   "timezone": "Europe/Paris",
   "schedule": [
@@ -204,6 +206,39 @@
       ],
       "addLabels": [
         "proxy"
+      ]
+    },
+    {
+      "description": "llama.cpp server image: tags are server-cuda-b<build>, the build number is the version.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/ggml-org/llama.cpp"
+      ],
+      "versioning": "regex:^server-cuda-b(?<major>\\d+)$"
+    },
+    {
+      "description": "Local LLM images (pachimari): labelled, the stack is tested by hand after an update (docs/llm-setup.md).",
+      "matchPackageNames": [
+        "docker.io/ollama/ollama",
+        "ghcr.io/ggml-org/llama.cpp",
+        "ghcr.io/open-webui/open-webui"
+      ],
+      "addLabels": [
+        "llm-stack"
+      ]
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Container images pinned in Ansible role defaults: a '# renovate: datasource=docker depName=<image>' comment, then 'variable: <image>:<tag>@sha256:<digest>'.",
+      "managerFilePatterns": [
+        "/^ansible/roles/[^/]+/defaults/main\\.yml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\w+: \\S+?:(?<currentValue>[^\\s:@]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ]
     }
   ]

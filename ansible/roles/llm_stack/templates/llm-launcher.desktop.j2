@@ -1,0 +1,9 @@
+[Desktop Entry]
+# {{ ansible_managed }}
+Type=Application
+Name={{ item.name }}
+Comment={{ item.comment }}
+Exec=/usr/local/bin/llm-switch {{ item.args }} --notify
+Icon={{ item.icon }}
+Terminal=false
+Categories=Utility;

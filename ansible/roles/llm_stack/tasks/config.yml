@@ -1,0 +1,145 @@
+---
+- name: Stack directory
+  ansible.builtin.file:
+    path: "{{ llm_stack_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Data directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group | default(item.owner) }}"
+    mode: "0755"
+  loop:
+    - { path: "{{ llm_stack_data_dir }}", owner: root }
+    - { path: "{{ llm_stack_data_dir }}/ollama", owner: root }
+    - { path: "{{ llm_stack_data_dir }}/open-webui", owner: root }
+    - { path: "{{ llm_stack_data_dir }}/models", owner: "{{ llm_stack_user }}" }
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Generate the Open WebUI secret key (once, never committed)
+  ansible.builtin.shell: |
+    umask 077
+    printf 'WEBUI_SECRET_KEY=%s\n' "$(python3 -c 'import secrets; print(secrets.token_hex(32))')" \
+      > "{{ llm_stack_dir }}/llm.secrets.env"
+  args:
+    executable: /bin/bash
+    creates: "{{ llm_stack_dir }}/llm.secrets.env"
+
+- name: Secret file permissions
+  ansible.builtin.file:
+    path: "{{ llm_stack_dir }}/llm.secrets.env"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Quadlet directory
+  ansible.builtin.file:
+    path: "{{ llm_stack_quadlet_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Quadlet units (network and the three containers)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ llm_stack_quadlet_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - llm.network
+    - ollama.container
+    - llama.container
+    - open-webui.container
+  notify:
+    - Reload systemd
+    - Restart running LLM units
+
+- name: Install the llm-switch command (mode 0755 set here, git drops the executable bit)
+  ansible.builtin.template:
+    src: llm-switch.j2
+    dest: /usr/local/bin/llm-switch
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the llm-bench command
+  ansible.builtin.copy:
+    src: bench.py
+    dest: /usr/local/bin/llm-bench
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Let the desktop user run llm-switch on/off through sudo, nothing else
+  ansible.builtin.template:
+    src: llm-sudoers.j2
+    dest: /etc/sudoers.d/llm-switch
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+  when: llm_stack_sudoers | bool
+
+- name: Home directory of the desktop user
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ llm_stack_user }}"
+  check_mode: false
+
+- name: Application launchers directory
+  ansible.builtin.file:
+    path: "{{ llm_stack_home }}/.local/share/applications"
+    state: directory
+    owner: "{{ llm_stack_user }}"
+    group: "{{ llm_stack_user }}"
+    mode: "0755"
+
+- name: KDE launchers for start and stop
+  ansible.builtin.template:
+    src: llm-launcher.desktop.j2
+    dest: "{{ llm_stack_home }}/.local/share/applications/{{ item.file }}"
+    owner: "{{ llm_stack_user }}"
+    group: "{{ llm_stack_user }}"
+    mode: "0755"
+  loop: "{{ llm_stack_launchers }}"
+  loop_control:
+    label: "{{ item.file }}"
+
+- name: Copies of the launchers on the desktop (optional)
+  ansible.builtin.template:
+    src: llm-launcher.desktop.j2
+    dest: "{{ llm_stack_home }}/Desktop/{{ item.file }}"
+    owner: "{{ llm_stack_user }}"
+    group: "{{ llm_stack_user }}"
+    mode: "0755"
+  loop: "{{ llm_stack_launchers }}"
+  loop_control:
+    label: "{{ item.file }}"
+  when: llm_stack_desktop_copies | bool
+
+- name: Boot-time CDI refresh unit (only when this role generated the spec, or when forced)
+  ansible.builtin.template:
+    src: llm-cdi-refresh.service.j2
+    dest: /etc/systemd/system/llm-cdi-refresh.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: (llm_stack_cdi_generated is changed) or (llm_stack_cdi_boot_refresh | bool)
+  notify: Reload systemd
+
+- name: Make systemd see the new units before they are used
+  ansible.builtin.meta: flush_handlers
+
+- name: Boot-time CDI refresh enabled
+  ansible.builtin.systemd:
+    name: llm-cdi-refresh.service
+    enabled: true
+  when: (llm_stack_cdi_generated is changed) or (llm_stack_cdi_boot_refresh | bool)
