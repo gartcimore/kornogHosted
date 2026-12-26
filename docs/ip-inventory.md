@@ -67,7 +67,7 @@ Other clients on the IoT network without a reservation (DHCP): Dreame vacuum `00
 - **Zigbee coordinators:** UniFi holds the fixed IPs of the SLZB-06 and the SLZB-MR3 on the `192.168.6.x` network (`192.168.6.2` and `192.168.6.10`), not `192.168.0.2` and `192.168.0.10` as listed above. Zigbee2MQTT on Ymir and the planned `zigbee` guest use `192.168.0.10:6638`. **Check on migration day which address the coordinator really answers on** before relying on the config (the audit read reservations, not live traffic).
 - **WLED:** two offline reservations on `192.168.6.3` and `192.168.6.4`.
 - **Removed:** a stale reservation of an old pachimari NIC (MAC suffix `fd:6d`) on `192.168.0.22`, jellyfin's static address, could have clashed with jellyfin (removed 2026-12-18).
-- **DNS:** 21 static records, all under `kornoglab.fr`. Every web name points to rproxy `.21`; `db` `.26`, `prometheus` and `loki` `.27`, `valkey` `.29`, `orisa` `.12`, `heimdall` `.20`, `drogo` `.44`, `ymir` and `z2m` `.54` (z2m stays on Ymir until the migration).
+- **DNS:** 21 static records, all under `kornoglab.fr`. Every web name points to rproxy `.21`; `db` `.26`, `prometheus` and `loki` `.27`, `valkey` `.29`, `orisa` `.12`, `heimdall` `.20`, `drogo` `.44`, `ymir` `.54`. `z2m` points to rproxy `.21` too; its Traefik backend stays on Ymir `.54` until the migration.
 - Guests have no UniFi reservation: their addresses are static in the LXC config.
 
 ## Guests on orisa

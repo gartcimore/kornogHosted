@@ -43,10 +43,12 @@ services at `https://<name>.kornoglab.fr:8553`.
 docker compose up -d
 ```
 
-> **Zigbee2MQTT moved** to the guest `zigbee` behind Traefik (`rproxy`), see
-> [`docs/zigbee2mqtt-migration.md`](../docs/zigbee2mqtt-migration.md). After that
-> cutover the `z2m` route below is dead and nginx-proxy has no other user, so it
-> is unused. The files stay until the owner removes them.
+> **Zigbee2MQTT is now served by Traefik** (`rproxy`, `z2m.kornoglab.fr` points to
+> `192.168.0.21` since 2026-12-26), so the `z2m` route below is no longer used by
+> that name. The `acme` container renews the wildcard certificate into the shared
+> certs directory, but nginx only loads it at start: after a renewal run
+> `docker compose exec nginx-proxy nginx -s reload`, or the served certificate
+> expires. See [`docs/zigbee2mqtt-migration.md`](../docs/zigbee2mqtt-migration.md).
 
 ## Adding a new subdomain
 
@@ -64,7 +66,7 @@ docker compose exec nginx-proxy nginx -s reload
 
 | Subdomain | Backend | Notes |
 |-----------|---------|-------|
-| `z2m.kornoglab.fr` | Zigbee2MQTT (`192.168.0.54:8099`) | WebSocket enabled (live view/logs) |
+| `z2m.kornoglab.fr` | Zigbee2MQTT (`192.168.0.54:8099`) | Unused since 2026-12-26 (DNS points to Traefik); WebSocket enabled |
 
 ## Files
 

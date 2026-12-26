@@ -31,5 +31,5 @@ Use [`docs/zigbee2mqtt-migration.md`](../docs/zigbee2mqtt-migration.md). Keep th
 
 ## Notes
 
-- Frontend: `http://192.168.0.24:8099`, and `https://z2m.kornoglab.fr` through Traefik after the cutover (`rproxy/traefik/pending/routes-z2m.yml`).
+- Frontend: `http://192.168.0.24:8099`, and `https://z2m.kornoglab.fr` through Traefik (`rproxy/traefik/dynamic/routes-z2m.yml`, backend still on Ymir until the cutover).
 - After editing `secret.yaml` or the compose file, rerun the Ansible command; the unit restarts the stack when a file changed.
