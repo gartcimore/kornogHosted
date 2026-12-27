@@ -1,0 +1,17 @@
+# LedFx on Ymir (192.168.0.54:8888). LAN only: lan-vpn is defined in routes-matrix.yml.
+# After editing, `ansible-playbook site.yml --limit rproxy --tags stacks` deploys it.
+
+http:
+  routers:
+    ledfx:
+      rule: Host(`ledfx.kornoglab.fr`)
+      entryPoints: [websecure]
+      tls: {}
+      middlewares: [lan-vpn]
+      service: ledfx
+
+  services:
+    ledfx:
+      loadBalancer:
+        servers:
+          - url: http://192.168.0.54:8888

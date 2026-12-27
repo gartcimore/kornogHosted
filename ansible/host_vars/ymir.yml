@@ -29,3 +29,11 @@ ymir_stack_stacks:
       MA_DATA_DIR: /volume1/data/containers/volumes/music-assistant
       MUSIC_NFS_HOST: 192.168.0.44
       MUSIC_NFS_PATH: /volume1/music
+
+  # LedFx: WLED lights follow Music Assistant (Sendspin). See ledfx/README.md.
+  - name: ledfx
+    src: "{{ playbook_dir }}/../ledfx"
+    files: [docker-compose.yml, sendspin_stream.py]   # the patch is bind-mounted, see ledfx/README.md
+    env:
+      TZ: Europe/Paris
+      LEDFX_DATA_DIR: /volume1/data/containers/volumes/ledfx
