@@ -19,7 +19,7 @@ and look in the UniFi client list. A device with a hand-set static IP does not a
 | `.2` | SLZB-06 (Thread / Bluetooth) | Zigbee/Thread coordinator | UniFi fixed IP | MAC suffix `69:b7` | ? |
 | `.10` | SLZB-MR3 | Zigbee coordinator | UniFi fixed IP | MAC suffix `8b:f7`. Used by zigbee2mqtt over TCP | ? |
 | `.11` | `orisa2` (old NIC of orisa) | none, offline | UniFi fixed IP | Stale reservation, MAC suffix `91:c9` (UniFi audit 2026-12-18). Candidate for removal | - |
-| `.35` | HP528282 (printer) | printer | UniFi fixed IP | Offline at the audit (2026-12-18) | ? |
+| `.35` | HP528282, HP DeskJet 3520 | printer, Wi-Fi `plop` | UniFi fixed IP | mDNS `HPC8CBB8528282.local`. Back on Wi-Fi 2026-12-27, see [printer/README.md](../printer/README.md) | Wi-Fi |
 | `.60` | unnamed client | ? | UniFi fixed IP | Offline at the audit (2026-12-18), identify or remove | ? |
 | `.12` | `orisa` | Proxmox VE host | static in `/etc/network/interfaces` + UniFi fixed IP | `orisa.kornoglab.fr`. See [orisa-proxmox-setup.md](orisa-proxmox-setup.md) | rack 7+8 (LACP bond) |
 | `.14` | APsystems ECU (monitoring) | solar monitoring, wired | UniFi fixed IP | | ? |
