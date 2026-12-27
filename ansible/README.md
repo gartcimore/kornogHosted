@@ -26,7 +26,7 @@ Rebuilds the configuration described in [`docs/orisa-proxmox-setup.md`](../docs/
 | `host_vars/zigbee.yml` | Guest `zigbee` (VMID 124): Zigbee2MQTT only, via `compose_stack` (stack with `dirs` and `files`, no `src`, because of `secret.yaml`; `force: false` keeps a migrated `configuration.yaml`). Created and deployed by `--limit orisa,zigbee`, see [`docs/zigbee2mqtt-migration.md`](../docs/zigbee2mqtt-migration.md) |
 | `roles/stack_image_metrics` | Opt-in (`--tags imagemetrics`, never part of a normal run). Daily read-only node_exporter textfile metrics: image age and "changed but not applied" per container of one compose project. Today: `arr`. See `docs/arr-updates.md` |
 | `roles/llm_stack` | Local LLM on the desktop `pachimari` (group `gaming`, local connection, opt-in: `--limit pachimari --tags llm -K`): Ollama (Qwen3 8B, default) and optionally llama.cpp (Inkling-2-Mini) behind one Open WebUI, run by rootful Podman as Quadlet units with the GPU through CDI. `llm-switch on/off/status` starts and stops it (KDE launchers "AI chat: start/stop"), nothing runs at boot. Images pinned with digests, tracked by Renovate. Checks the NVIDIA driver, Podman and `nvidia-ctk`, does not install them. Guide: [`docs/llm-setup.md`](../docs/llm-setup.md) |
-| `roles/ymir_stack` | Deploys compose stacks to Ymir (Synology DSM) over plain SSH from the controller. Group `nas`, host `ymir`, tag `ymir` (never part of a normal run). Today: `acme`, `music-assistant`. See "Stacks on Ymir" below |
+| `roles/ymir_stack` | Deploys compose stacks to Ymir (Synology DSM) over plain SSH from the controller. Group `nas`, host `ymir`, tag `ymir` (never part of a normal run). Today: `acme`, `music-assistant`, `ledfx`. See "Stacks on Ymir" below |
 
 ## Set up the controller (once)
 

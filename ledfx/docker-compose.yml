@@ -1,0 +1,22 @@
+# Runs on Ymir (Synology DSM, Container Manager), deployed by the ymir_stack role
+# (ansible/host_vars/ymir.yml): `ansible-playbook site.yml --tags ymir`.
+#   - network_mode: host, so LedFx finds the WLED controllers (mDNS) and reaches
+#     Music Assistant's Sendspin server. The web UI listens on 8888, LAN only.
+#   - no sound card: the audio comes from Music Assistant over Sendspin
+#     (LedFx appears as one more MA player). LEDFX_SENDSPIN_ONLY skips the audio device scan.
+#   - the config volume must belong to uid 1000, the user inside the image
+#     (ledfx_docker/Dockerfile). Docker creates it on first start only if it is
+#     missing, so on DSM create it first, see README.md.
+#   - image pinned to tag plus digest. Renovate (renovate.json, includePaths) bumps both.
+services:
+  ledfx:
+    image: ghcr.io/ledfx/ledfx:2.2.1@sha256:fda3622040f6fb207440575f232826f31ded4bc5900a3d650c3ce4f31235beeb
+    container_name: ledfx
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      - TZ=${TZ:-Europe/Paris}
+      - LEDFX_SENDSPIN_ONLY=1
+    volumes:
+      - ${LEDFX_DATA_DIR}:/home/ledfx/ledfx-config
+    mem_limit: 768m

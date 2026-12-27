@@ -30,4 +30,4 @@ Check: `docker exec music-assistant ls /music`.
 2. Settings > Providers > add **Local Filesystem** (not the SMB one), path `/music`.
 3. Home Assistant: Settings > Devices & services > Add > Music Assistant, URL `http://192.168.0.54:8095`.
 
-Status: stack and route deployed 2026-12-27; the music mount waits for the drogo NFS export (see above).
+Status: deployed 2026-12-27. The drogo NFS export exists and the music is mounted read-only at `/music` (234 artist folders). The lights follow it through [LedFx](../ledfx/README.md).

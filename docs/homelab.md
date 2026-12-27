@@ -7,7 +7,7 @@ What runs where in the lab, and the operational notes that go with it. The code 
 | Host | IP | Role |
 |---|---|---|
 | orisa | `192.168.0.12` | Proxmox host. Runs the LXC guests below, built by [`ansible/`](../ansible/). Setup guide: [orisa-proxmox-setup.md](orisa-proxmox-setup.md) |
-| Ymir | `192.168.0.54` | Synology NAS. Main data (`/volume1/data`, shared over NFS), the `acme` certificate stack and [Music Assistant](../music-assistant/README.md) (`music.kornoglab.fr`, music read from drogo over NFS). Backups: [ymir-backup.md](ymir-backup.md) |
+| Ymir | `192.168.0.54` | Synology NAS. Main data (`/volume1/data`, shared over NFS), the `acme` certificate stack and [Music Assistant](../music-assistant/README.md) (`music.kornoglab.fr`, music read from drogo over NFS) and [LedFx](../ledfx/README.md) (`ledfx.kornoglab.fr`, WLED lights following MA). Backups: [ymir-backup.md](ymir-backup.md) |
 | drogo | `192.168.0.44` | Second Synology NAS. Photo library and offsite (S3) backups |
 | heimdall | `192.168.0.20` | Raspberry Pi. No longer runs the main stack |
 | Home Assistant | `192.168.0.30` | Home automation |
@@ -85,6 +85,7 @@ moving DNS with `curl --resolve <name>:443:192.168.0.21 https://<name>/`.
 | `qbittorrent`, `qbt` | `192.168.0.21` | same route: gluetun `192.168.0.23:8080` (qBittorrent runs behind gluetun) |
 | `jellyfin` | `192.168.0.21` | `jellyfin` guest `192.168.0.22:8096` |
 | `music` | `192.168.0.21` | Music Assistant on Ymir `192.168.0.54:8095`, `rproxy/traefik/dynamic/routes-music.yml`, LAN and VPN only |
+| `ledfx` | `192.168.0.21` | LedFx on Ymir `192.168.0.54:8888`, `rproxy/traefik/dynamic/routes-ledfx.yml`, LAN and VPN only |
 | `grafana` | `192.168.0.21` | `monitoring` guest `192.168.0.27` (`rproxy/traefik/dynamic/routes-grafana.yml`) |
 | `paperless` | `192.168.0.21` | `paperless` guest `192.168.0.28` (`rproxy/traefik/dynamic/routes-paperless.yml`) |
 | `chat` | `192.168.0.21` | `matrix` guest `192.168.0.31`: Element Web UI (`:8009`) and the Matrix API (`:8008`, paths `/_matrix`, `/_tuwunel`, `/.well-known/matrix`), `rproxy/traefik/dynamic/routes-matrix.yml`, LAN and WireGuard only. See [matrix.md](matrix.md) |
