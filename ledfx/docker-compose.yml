@@ -8,8 +8,12 @@
 #     (ledfx_docker/Dockerfile). Docker creates it on first start only if it is
 #     missing, so on DSM create it first, see README.md.
 #   - image pinned to tag plus digest. Renovate (renovate.json, includePaths) bumps both.
+#   - sendspin_stream.py is bind-mounted over LedFx's stream.py (clock bug in
+#     2.2.1, explained in the file). When Renovate proposes an image newer than 2.2.1,
+#     check that it contains the fix, then delete the patch and its mount line below.
 services:
   ledfx:
+    # PATCHED: remove sendspin_stream.py and the mount below when this tag is newer than 2.2.1
     image: ghcr.io/ledfx/ledfx:2.2.1@sha256:fda3622040f6fb207440575f232826f31ded4bc5900a3d650c3ce4f31235beeb
     container_name: ledfx
     restart: unless-stopped
@@ -19,4 +23,5 @@ services:
       - LEDFX_SENDSPIN_ONLY=1
     volumes:
       - ${LEDFX_DATA_DIR}:/home/ledfx/ledfx-config
+      - ./sendspin_stream.py:/app/.venv/lib/python3.12/site-packages/ledfx/sendspin/stream.py:ro
     mem_limit: 768m

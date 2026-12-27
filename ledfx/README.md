@@ -16,6 +16,10 @@
 
 `allowed_hosts` in LedFx's config must list `ledfx.kornoglab.fr`, or the proxied UI answers 403 ("Host not allowed"). It lives in the config volume, not in this repo: `curl -X PUT http://192.168.0.54:8888/api/config -H 'Content-Type: application/json' -d '{"allowed_hosts":["ledfx.kornoglab.fr"]}'`.
 
+## Patch (LedFx 2.2.1 clock bug)
+
+`sendspin_stream.py` is bind-mounted read-only over LedFx's `sendspin/stream.py`. In 2.2.1 the Sendspin audio is compared with the wrong clock, so every chunk is dropped as late and the lights stay black. The file explains it and names the upstream fix (LedFx main, `43626476f3eb`). Delete the file and the mount line in `docker-compose.yml` when an image newer than 2.2.1 contains the fix. It is copied next to the compose file by `ymir_stack` (`files` in `ansible/host_vars/ymir.yml`).
+
 ## State configured through the API (kept in the config volume)
 
 - Sendspin server `music-assistant`: `ws://192.168.0.54:8927/sendspin`, chosen as the audio input (`PUT /api/audio/devices {"audio_device": 2}`, the index of `SENDSPIN: music-assistant`).
