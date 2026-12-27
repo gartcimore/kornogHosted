@@ -1,0 +1,18 @@
+# Music Assistant on Ymir (192.168.0.54:8095). LAN only: lan-vpn is defined in routes-matrix.yml.
+# MA uses WebSockets for its UI; Traefik proxies them without extra settings.
+# After editing, `ansible-playbook site.yml --limit rproxy --tags stacks` deploys it.
+
+http:
+  routers:
+    music:
+      rule: Host(`music.kornoglab.fr`)
+      entryPoints: [websecure]
+      tls: {}
+      middlewares: [lan-vpn]
+      service: music
+
+  services:
+    music:
+      loadBalancer:
+        servers:
+          - url: http://192.168.0.54:8095

@@ -11,6 +11,7 @@
   "includePaths": [
     "arr/**",
     "alloy/**",
+    "music-assistant/**",
     "doco-cd/**",
     "mealie/**",
     "knitting-library/**",
