@@ -20,3 +20,12 @@ ymir_stack_stacks:
     secret_files:
       - src: "{{ playbook_dir }}/../acme/acme.secrets.env"
         dest: acme.secrets.env
+
+  # Music Assistant: host network, music from drogo over NFS (read-only). See music-assistant/README.md.
+  - name: music-assistant
+    src: "{{ playbook_dir }}/../music-assistant"
+    env:
+      TZ: Europe/Paris
+      MA_DATA_DIR: /volume1/data/containers/volumes/music-assistant
+      MUSIC_NFS_HOST: 192.168.0.44
+      MUSIC_NFS_PATH: /volume1/music

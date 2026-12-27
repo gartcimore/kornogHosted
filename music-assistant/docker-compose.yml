@@ -1,0 +1,28 @@
+# Runs on Ymir (Synology DSM, Container Manager), deployed by the ymir_stack role
+# (ansible/host_vars/ymir.yml): `ansible-playbook site.yml --tags ymir`.
+#   - network_mode: host. Player discovery (Chromecast, AirPlay, Sonos, DLNA, Home
+#     Assistant players) needs mDNS/SSDP on the LAN. The web UI listens on 8095
+#     and the audio stream server on 8097, both LAN only.
+#   - the music library is drogo's `music` share over NFS, read-only (named
+#     volume below). It needs an NFS export rule on drogo for Ymir, see README.md.
+#   - image pinned to tag plus digest. Renovate (renovate.json, includePaths) bumps both.
+services:
+  music-assistant:
+    image: ghcr.io/music-assistant/server:2.11.2@sha256:07fb767987d2589d797416bd5616b72c6f7833776becfeb35bff03117c2effdb
+    container_name: music-assistant
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      - TZ=${TZ:-Europe/Paris}
+    volumes:
+      - ${MA_DATA_DIR}:/data
+      - music:/music:ro
+    mem_limit: 1g
+
+volumes:
+  music:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: addr=${MUSIC_NFS_HOST:-192.168.0.44},ro,nolock,vers=3
+      device: ":${MUSIC_NFS_PATH:-/volume1/music}"
