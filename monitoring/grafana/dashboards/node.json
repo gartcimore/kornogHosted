@@ -140,6 +140,15 @@
           },
           "expr": "100 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\",instance=~\"$instance\"}[5m])) * 100",
           "legendFormat": "{{instance}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "100 * (1 - rate(ssCpuRawIdle{host=\"drogo\",host=~\"$instance\"}[5m]) / (rate(ssCpuRawUser{host=\"drogo\",host=~\"$instance\"}[5m])+rate(ssCpuRawNice{host=\"drogo\",host=~\"$instance\"}[5m])+rate(ssCpuRawSystem{host=\"drogo\",host=~\"$instance\"}[5m])+rate(ssCpuRawIdle{host=\"drogo\",host=~\"$instance\"}[5m])+rate(ssCpuRawWait{host=\"drogo\",host=~\"$instance\"}[5m])))",
+          "legendFormat": "drogo"
         }
       ],
       "fieldConfig": {
@@ -173,6 +182,15 @@
           },
           "expr": "100 * (1 - node_memory_MemAvailable_bytes{instance=~\"$instance\"} / node_memory_MemTotal_bytes{instance=~\"$instance\"})",
           "legendFormat": "{{instance}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "100 * (1 - (memAvailReal{host=\"drogo\",host=~\"$instance\"} + memBuffer{host=\"drogo\",host=~\"$instance\"} + memCached{host=\"drogo\",host=~\"$instance\"}) / memTotalReal{host=\"drogo\",host=~\"$instance\"})",
+          "legendFormat": "drogo"
         }
       ],
       "fieldConfig": {
@@ -239,6 +257,15 @@
           },
           "expr": "node_load1{instance=~\"$instance\"}",
           "legendFormat": "{{instance}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "laLoadInt{host=\"drogo\",host=~\"$instance\",laIndex=\"1\"} / 100",
+          "legendFormat": "drogo"
         }
       ],
       "fieldConfig": {
@@ -270,6 +297,15 @@
           },
           "expr": "sum by (instance) (rate(node_network_receive_bytes_total{device!~\"lo|veth.*|docker.*|br-.*\",instance=~\"$instance\"}[5m]))",
           "legendFormat": "{{instance}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(ifHCInOctets{host=\"drogo\",host=~\"$instance\",ifName=~\"eth.*|bond.*\"}[5m]))",
+          "legendFormat": "drogo"
         }
       ],
       "fieldConfig": {
@@ -303,6 +339,15 @@
           },
           "expr": "sum by (instance) (rate(node_network_transmit_bytes_total{device!~\"lo|veth.*|docker.*|br-.*\",instance=~\"$instance\"}[5m]))",
           "legendFormat": "{{instance}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(ifHCOutOctets{host=\"drogo\",host=~\"$instance\",ifName=~\"eth.*|bond.*\"}[5m]))",
+          "legendFormat": "drogo"
         }
       ],
       "fieldConfig": {
@@ -336,194 +381,9 @@
           },
           "expr": "time() - node_boot_time_seconds{instance=~\"$instance\"}",
           "legendFormat": "{{instance}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      },
-      "options": {
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        }
-      }
-    },
-    {
-      "id": 9,
-      "title": "drogo (no node_exporter, SNMP)",
-      "type": "row",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 32,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 10,
-      "title": "drogo CPU used %",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 33,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "100 * (1 - rate(ssCpuRawIdle{host=\"drogo\",host=~\"$instance\"}[5m]) / (rate(ssCpuRawUser{host=\"drogo\",host=~\"$instance\"}[5m])+rate(ssCpuRawNice{host=\"drogo\",host=~\"$instance\"}[5m])+rate(ssCpuRawSystem{host=\"drogo\",host=~\"$instance\"}[5m])+rate(ssCpuRawIdle{host=\"drogo\",host=~\"$instance\"}[5m])+rate(ssCpuRawWait{host=\"drogo\",host=~\"$instance\"}[5m])))",
-          "legendFormat": "drogo"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent"
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 11,
-      "title": "drogo memory used % (without buffers and cache)",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 33,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "100 * (1 - (memAvailReal{host=\"drogo\",host=~\"$instance\"} + memBuffer{host=\"drogo\",host=~\"$instance\"} + memCached{host=\"drogo\",host=~\"$instance\"}) / memTotalReal{host=\"drogo\",host=~\"$instance\"})",
-          "legendFormat": "drogo"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent"
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 12,
-      "title": "drogo load average",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 41,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "laLoadInt{host=\"drogo\",host=~\"$instance\"} / 100",
-          "legendFormat": "{{laIndex}} (1 = 1 min, 2 = 5 min, 3 = 15 min)"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 13,
-      "title": "drogo network (bytes/s)",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 41,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(ifHCInOctets{host=\"drogo\",host=~\"$instance\",ifName=~\"eth.*|bond.*\"}[5m]))",
-          "legendFormat": "in"
         },
         {
           "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(ifHCOutOctets{host=\"drogo\",host=~\"$instance\",ifName=~\"eth.*|bond.*\"}[5m]))",
-          "legendFormat": "out"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps"
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 14,
-      "title": "drogo uptime",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 49,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -538,7 +398,15 @@
         },
         "overrides": []
       },
-      "options": {}
+      "options": {
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "none"
+      }
     }
   ]
 }
