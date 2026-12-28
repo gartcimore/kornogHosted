@@ -6,7 +6,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "editable": false,
   "refresh": "1m",
   "time": {
@@ -24,7 +24,7 @@
           "uid": "prometheus"
         },
         "query": {
-          "query": "label_values(node_uname_info, instance)",
+          "query": "label_values(up{job=~\"node|snmp\"}, host)",
           "refId": "v"
         },
         "refresh": 2,
@@ -61,7 +61,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "up{job=\"node\"}",
+          "expr": "up{job=\"node\",instance=~\"$instance\"}",
           "legendFormat": "{{instance}}"
         },
         {
@@ -70,7 +70,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "up{job=\"snmp\"}",
+          "expr": "up{job=\"snmp\",host=~\"$instance\"}",
           "legendFormat": "{{host}} (SNMP)"
         }
       ],
@@ -360,7 +360,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 32,
         "w": 24,
         "h": 1
       },
@@ -376,7 +376,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 33,
         "w": 12,
         "h": 8
       },
@@ -387,7 +387,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * (1 - rate(ssCpuRawIdle{host=\"drogo\"}[5m]) / (rate(ssCpuRawUser{host=\"drogo\"}[5m])+rate(ssCpuRawNice{host=\"drogo\"}[5m])+rate(ssCpuRawSystem{host=\"drogo\"}[5m])+rate(ssCpuRawIdle{host=\"drogo\"}[5m])+rate(ssCpuRawWait{host=\"drogo\"}[5m])))",
+          "expr": "100 * (1 - rate(ssCpuRawIdle{host=\"drogo\",host=~\"$instance\"}[5m]) / (rate(ssCpuRawUser{host=\"drogo\",host=~\"$instance\"}[5m])+rate(ssCpuRawNice{host=\"drogo\",host=~\"$instance\"}[5m])+rate(ssCpuRawSystem{host=\"drogo\",host=~\"$instance\"}[5m])+rate(ssCpuRawIdle{host=\"drogo\",host=~\"$instance\"}[5m])+rate(ssCpuRawWait{host=\"drogo\",host=~\"$instance\"}[5m])))",
           "legendFormat": "drogo"
         }
       ],
@@ -409,7 +409,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 28,
+        "y": 33,
         "w": 12,
         "h": 8
       },
@@ -420,7 +420,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * (1 - (memAvailReal{host=\"drogo\"} + memBuffer{host=\"drogo\"} + memCached{host=\"drogo\"}) / memTotalReal{host=\"drogo\"})",
+          "expr": "100 * (1 - (memAvailReal{host=\"drogo\",host=~\"$instance\"} + memBuffer{host=\"drogo\",host=~\"$instance\"} + memCached{host=\"drogo\",host=~\"$instance\"}) / memTotalReal{host=\"drogo\",host=~\"$instance\"})",
           "legendFormat": "drogo"
         }
       ],
@@ -442,7 +442,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 41,
         "w": 12,
         "h": 8
       },
@@ -453,7 +453,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "laLoadInt{host=\"drogo\"} / 100",
+          "expr": "laLoadInt{host=\"drogo\",host=~\"$instance\"} / 100",
           "legendFormat": "{{laIndex}} (1 = 1 min, 2 = 5 min, 3 = 15 min)"
         }
       ],
@@ -475,7 +475,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 36,
+        "y": 41,
         "w": 12,
         "h": 8
       },
@@ -486,7 +486,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(ifHCInOctets{host=\"drogo\",ifName=~\"eth.*|bond.*\"}[5m]))",
+          "expr": "sum(rate(ifHCInOctets{host=\"drogo\",host=~\"$instance\",ifName=~\"eth.*|bond.*\"}[5m]))",
           "legendFormat": "in"
         },
         {
@@ -495,7 +495,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(ifHCOutOctets{host=\"drogo\",ifName=~\"eth.*|bond.*\"}[5m]))",
+          "expr": "sum(rate(ifHCOutOctets{host=\"drogo\",host=~\"$instance\",ifName=~\"eth.*|bond.*\"}[5m]))",
           "legendFormat": "out"
         }
       ],
@@ -517,7 +517,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 49,
         "w": 12,
         "h": 8
       },
@@ -528,7 +528,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sysUpTime{host=\"drogo\"} / 100",
+          "expr": "sysUpTime{host=\"drogo\",host=~\"$instance\"} / 100",
           "legendFormat": "drogo"
         }
       ],
