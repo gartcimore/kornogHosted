@@ -7,7 +7,7 @@
 # Secrets: .env and pve.env (git-secret, see monitoring/make-secrets.sh).
 services:
   prometheus:
-    image: prom/prometheus:v3.17.0
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     container_name: prometheus
     restart: unless-stopped
     command:
@@ -21,7 +21,7 @@ services:
       - prometheus-data:/prometheus
 
   loki:
-    image: grafana/loki:3.7.11
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     container_name: loki
     restart: unless-stopped
     command: ["-config.file=/etc/loki/loki.yml"]
@@ -32,7 +32,7 @@ services:
       - loki-data:/loki
 
   grafana:
-    image: grafana/grafana:13.4.0
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     container_name: grafana
     restart: unless-stopped
     # .env holds GF_SECURITY_ADMIN_PASSWORD, GF_SECURITY_SECRET_KEY and
@@ -62,7 +62,7 @@ services:
   # Webhook -> Matrix room #homelab (docs/monitoring.md, "Alerts to Matrix"). Grafana
   # reaches it by name; Proxmox (orisa) through the LAN port. Basic auth, see config.yml.
   matrix-relay:
-    image: metio/matrix-alertmanager-receiver:2026.12.9
+    image: metio/matrix-alertmanager-receiver:2026.12.9@sha256:43415ae627964a35d221dd167ff712c00baf90281912c04d25d5c5204dc2ca92
     container_name: matrix-relay
     restart: unless-stopped
     command: ["--config-path=/etc/relay/config.yml"]
@@ -75,7 +75,7 @@ services:
   # Reads Proxmox through the API with a read-only PVEAuditor token (pve.env).
   # Only Prometheus (same compose network) talks to it, so no published port.
   pve-exporter:
-    image: prompve/prometheus-pve-exporter:3.12.0
+    image: prompve/prometheus-pve-exporter:3.12.0@sha256:e49466559449074596e762dd09c9a76c9be9b6a1ffacf7bc8ceb827169cb180e
     container_name: pve-exporter
     restart: unless-stopped
     env_file: pve.env
@@ -94,7 +94,7 @@ services:
 
   # Probes the web names behind Traefik from inside the LAN (module http_2xx).
   blackbox-exporter:
-    image: prom/blackbox-exporter:v0.30.0
+    image: prom/blackbox-exporter:v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
     container_name: blackbox-exporter
     restart: unless-stopped
     command: ["--config.file=/etc/blackbox_exporter/blackbox.yml"]
@@ -104,7 +104,7 @@ services:
   # Valkey on `valkey` (192.168.0.29, no TLS) as the ACL user `monitoring`: no keys, only
   # the read commands the exporter needs (ansible/host_vars/valkey.yml).
   redis-exporter:
-    image: oliver006/redis_exporter:v1.100.0
+    image: oliver006/redis_exporter:v1.100.0@sha256:726d1dfe7f19aba7118541081a4991e367f6e6fda012756ab3cea3a3a9852ea9
     container_name: redis-exporter
     restart: unless-stopped
     environment:
@@ -117,7 +117,7 @@ services:
   # Our own small script: the ready-made NUT exporters do not work against this server,
   # see the header of nut/nut_exporter.py.
   nut-exporter:
-    image: python:3.13.18-alpine
+    image: python:3.13.18-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
     container_name: nut-exporter
     restart: unless-stopped
     command: ["python", "/app/nut_exporter.py"]
@@ -131,7 +131,7 @@ services:
   # Synology NAS units (ymir 192.168.0.54, drogo 192.168.0.44) over SNMPv3. Needs SNMP
   # enabled on the NAS first: docs/monitoring.md, "SNMP on the NAS units".
   snmp-exporter:
-    image: prom/snmp-exporter:v0.31.0
+    image: prom/snmp-exporter:v0.31.0@sha256:e5f1aba929145cea2a3bad89c29959efaec0dc26fb87e3761414616a1a392c1c
     container_name: snmp-exporter
     restart: unless-stopped
     command:
