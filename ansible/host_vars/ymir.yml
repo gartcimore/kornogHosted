@@ -37,3 +37,8 @@ ymir_stack_stacks:
     env:
       TZ: Europe/Paris
       LEDFX_DATA_DIR: /volume1/data/containers/volumes/ledfx
+
+  # Monitoring agents: node-exporter, cAdvisor and Alloy (container logs to Loki). See docs/monitoring.md.
+  - name: ymir-agents
+    src: "{{ playbook_dir }}/../ymir-agents"
+    files: [docker-compose.yml, config.alloy]

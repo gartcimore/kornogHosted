@@ -26,7 +26,7 @@ groups:
       datasourceUid: prometheus
       model:
         refId: A
-        expr: 1 - up{job=~"node|traefik|loki|pve|postgres|snmp|doco-cd"}
+        expr: 1 - up{job=~"node|cadvisor|traefik|loki|pve|postgres|snmp|doco-cd"}
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
