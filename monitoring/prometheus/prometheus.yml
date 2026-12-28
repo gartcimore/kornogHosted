@@ -35,9 +35,18 @@ scrape_configs:
       - { targets: ["192.168.0.34:9100"], labels: { host: knit } }
       - { targets: ["192.168.0.29:9100"], labels: { host: valkey } }
       - { targets: ["192.168.0.31:9100"], labels: { host: matrix } }
+      # Ymir (Synology): node-exporter container, stack `ymir-agents`. drogo cannot run one
+      # (DSM 6, 32-bit, no Docker): its host metrics come through the `snmp` job.
+      - { targets: ["192.168.0.54:9100"], labels: { host: ymir } }
     relabel_configs:
       - source_labels: [host]
         target_label: instance
+
+  # cAdvisor on Ymir (stack `ymir-agents`): per-container CPU, memory, network, I/O.
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["192.168.0.54:8089"]
+        labels: { host: ymir }
 
   # Traefik entrypoint `metrics` (rproxy/docker-compose.yml).
   - job_name: traefik
@@ -105,7 +114,7 @@ scrape_configs:
   - job_name: snmp
     metrics_path: /snmp
     params:
-      module: [synology, ucd_memory]
+      module: [synology, ucd_memory, host_stats]
       auth: [synology_v3]
     static_configs:
       - targets: ["192.168.0.54"]

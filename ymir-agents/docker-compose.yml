@@ -1,0 +1,60 @@
+# Monitoring agents on Ymir (Synology DSM, Container Manager), deployed by the
+# ymir_stack role (ansible/host_vars/ymir.yml): `ansible-playbook site.yml --tags ymir`.
+# Prometheus on the monitoring guest scrapes node-exporter (9100) and cAdvisor (8089)
+# (monitoring/prometheus/prometheus.yml, host `ymir`). Alloy pushes the container logs to Loki.
+# DSM has no Docker `tag` log option and we have no root there, so Alloy reads the Docker
+# socket (container names) instead of the JSON files the guests' alloy stack reads.
+# All three run on the host network: node-exporter and cAdvisor need the host's view, and
+# Alloy's own HTTP port stays on 127.0.0.1. Images pinned to tag plus digest (Renovate).
+services:
+  node-exporter:
+    image: prom/node-exporter:v1.10.2@sha256:3ac34ce007accad95afed72149e0d2b927b7e42fd1c866149b945b84737c62c3
+    container_name: node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=:9100
+    volumes:
+      - /:/host:ro
+    mem_limit: 128m
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.53.0@sha256:c3770bd6fc6c6a9cb2b47143e6b3cc3fdd9d20a8453dffbb7e09a145e7e0c4e4
+    container_name: cadvisor
+    restart: unless-stopped
+    network_mode: host
+    privileged: true
+    command:
+      - --port=8089
+      - --housekeeping_interval=30s
+      - --docker_only=true
+      - --store_container_labels=false
+      - --disable_metrics=percpu,sched,tcp,udp,advtcp,hugetlb,referenced_memory,cpu_topology,resctrl
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /volume1/@docker:/var/lib/docker:ro
+    mem_limit: 256m
+
+  alloy:
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    container_name: alloy
+    restart: unless-stopped
+    network_mode: host
+    user: "0:0"
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+    mem_limit: 256m
+
+volumes:
+  alloy-data:

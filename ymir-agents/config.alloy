@@ -1,0 +1,38 @@
+// Docker container logs on Ymir to Loki, through the Docker socket.
+// Same labels as the guests' alloy/config.alloy: host, container (name), job=docker.
+
+discovery.docker "ymir" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "15s"
+}
+
+discovery.relabel "ymir" {
+  targets = discovery.docker.ymir.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+}
+
+loki.source.docker "ymir" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.ymir.targets
+  relabel_rules = discovery.relabel.ymir.rules
+  forward_to    = [loki.process.ymir.receiver]
+}
+
+loki.process "ymir" {
+  stage.static_labels {
+    values = { job = "docker", host = "ymir" }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki.kornoglab.fr:3100/loki/api/v1/push"
+  }
+}

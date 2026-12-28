@@ -9,6 +9,7 @@ Prometheus, Loki and Grafana on the `monitoring` guest (CT 127, `192.168.0.27`),
 | Guest `monitoring` | `ansible/host_vars/monitoring.yml` | LXC 127, 2 cores, 3 GB RAM, 512 MB swap, 40 GB local disk, start order 4. Docker host like `rproxy` |
 | Stack `monitoring` | `monitoring/` | Prometheus (15 days), Loki (14 days), Grafana, `pve-exporter`, `postgres-exporter`, `blackbox-exporter`, `redis-exporter`, `nut-exporter` (own script), `snmp-exporter`. Images are pinned in `monitoring/docker-compose.yml`. Data is in Docker volumes on the guest's disk |
 | Stack `alloy` | `alloy/` | One log agent per Docker guest (`rproxy`, `jellyfin`, `arr`, and `monitoring` itself). Reads the Docker JSON log files, no Docker socket, pushes to `loki.kornoglab.fr:3100` |
+| Stack `ymir-agents` | `ymir-agents/` | On Ymir (Synology), deployed by the `ymir_stack` role (`--tags ymir`): `node-exporter` (:9100), `cadvisor` (:8089, per-container metrics) and `alloy` (container logs to Loki through the Docker socket, labels `host=ymir`, `container`, `job=docker`). All on the host network, images pinned. Ymir has no Docker `tag` option and we have no root there, hence the socket instead of the JSON files |
 | Role `node_exporter` | `ansible/roles/node_exporter` | `prometheus-node-exporter` from apt on orisa and on every guest, listening on the host's LAN address, port 9100. Tag `nodeexporter` |
 | Docker log tag | role `docker_host`, variable `docker_host_log_tag` | Writes the container name into the Docker log files (see "Log tag and its restart" below) |
 | Traefik metrics | `rproxy/docker-compose.yml` | `--metrics.prometheus` on entrypoint `metrics`, port 8082 bound to `192.168.0.21` only. Per-route labels are on |
@@ -19,7 +20,9 @@ Prometheus and Loki have no Traefik route and no login. Anything on the LAN can 
 
 Scraped: orisa, `rproxy`, `jellyfin`, `arr`, `db`, `monitoring`, `paperless` and `valkey` (node metrics), Traefik, Loki, Prometheus itself, and Proxmox through `pve-exporter`. `zigbee` is not scraped because it is not created yet. Add `192.168.0.24:9100` to `monitoring/prometheus/prometheus.yml` when it is.
 
-Grafana is provisioned from files: datasources (Prometheus, Loki, by DNS name, and `PostgreSQL paperless`), five dashboards (`Nodes`, `Traefik`, `Docker logs`, `PostgreSQL (db)`, `Web, UPS, Valkey, NAS`) and the alerting setup. Anonymous access is off. Grafana's own database can be lost without losing the setup.
+Ymir is also scraped by `node` (host `ymir`, node-exporter container) and `cadvisor`. drogo (DSM 6, 32-bit, kernel 3.2, no Docker, no root for us) cannot run node_exporter: its CPU, memory, load, network and uptime come from SNMP (module `host_stats`, hand-written from standard MIBs in `monitoring/snmp/snmp.yml`, plus `ucd_memory`) and show in a drogo row of `Nodes`. Dashboard `Containers (Ymir)` shows the cAdvisor series. Ymir container logs are in `Docker logs` under host `ymir`.
+
+Grafana is provisioned from files: datasources (Prometheus, Loki, by DNS name, and `PostgreSQL paperless`), six dashboards (`Nodes (orisa, guests and NAS)`, `Containers (Ymir)`, `Traefik`, `Docker logs`, `PostgreSQL (db)`, `Web, UPS, Valkey, NAS`) and the alerting setup. Anonymous access is off. Grafana's own database can be lost without losing the setup.
 
 ## Alerts
 
