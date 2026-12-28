@@ -10,6 +10,7 @@ Status legend: [x] done, [ ] to do.
 
 - [x] Drive bought, formatted and initialised in DSM (2026-12-18, shared folder `usbshare1`)
 - [x] Hyper Backup task `ymir-usb` created and first backup done (2026-12-18 12:10, 239.92 GB, sources `data` subfolders `containers`, `parr_backup`, `postgres_backup`, plus `homes` and `proxmox-backup`; no encryption, no schedule, `docker` left out)
+- [x] Run 2026-12-28: started 11:45, success 12:40 (55 min). About 205 GB written to the drive (node-exporter `usb1` counter; DSM shows no size once the drive is ejected). Sources `data`, `drogo-backup`, `homes`, `proxmox-backup`. Integrity check not run
 - [ ] First restore test done (section 5)
 - [ ] Host config tar on Ymir (section 1.3)
 - [ ] Freshness alert (section 4.3)
@@ -30,6 +31,7 @@ Sizes are `du` of the `data` share and of the `proxmox-backup` share on Ymir, as
 | `data/paperless` (new, 2026-12-18) | Paperless documents (`media`), the `consume` folder and the `document_exporter` output (`export`). Irreplaceable: a scanned paper may be shredded. See [paperless.md](paperless.md) | grows with use | the `paperless` guest writes it. Ticked in the `ymir-usb` source list, and daily task `paperless-to-drogo` created (owner, 2026-12-18) |
 | `data/host-config` (new, section 1.3) | Proxmox host config of orisa, tiny | under 10 MB | to be created |
 | Home Assistant backups on Ymir (section 1.4) | Home Assistant already writes its automatic backups to the "Synology DSM: Ymir" location, keeping 5. The folder is set in the HA Synology DSM integration | unknown, see the owner step in 1.4 | Home Assistant automatic backup |
+| `drogo-backup` (separate share) | Hyper Backup vault `drogo_homes.hbk` written by drogo (its home folders, nightly at 03:00). The only second copy of drogo's homes off drogo | 13 GB (2026-12-28) | Hyper Backup task on drogo. Ticked in the `ymir-usb` source list |
 | `homes` (DSM user home folders, `/volume1/homes`) | Owner decision 2026-12-03: the home folders are backed up. Personal files of the DSM users | unknown, measure with `du -sh /volume1/homes` before the first run | DSM users. Include the whole share. Exclude the `@eaDir` and `#recycle` folders (DSM thumbnails and trash) |
 | `/volume1/docker` (compose projects deployed by the `ymir_stack` role) | Compose files, `.env` and the rendered secret files of the Ymir stacks. Reproducible from the repo, but includes `acme.secrets.env` in plain form | small | Ansible `--tags ymir` |
 | DSM configuration | Users, shared folders, NFS rules, UPS client, certificate import, Container Manager projects | about 1 MB | Hyper Backup option "Enable configuration backup" (section 2). Also export it by hand once (Control Panel > Update & Restore > Configuration Backup) after every DSM change |
